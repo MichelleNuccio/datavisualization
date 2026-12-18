@@ -1,0 +1,165 @@
+<!doctype html>
+<!-- La lingua della pagina aiuta i lettori di schermo a pronunciare i testi in inglese. -->
+<html lang="en">
+<head>
+  <!-- Il viewport usa anche lo spazio disponibile vicino ai bordi dello schermo. -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0000ff">
+  <title>CONNECT: The fragile Internet.</title>
+  <meta property="og:title" content="CONNECT: The fragile Internet.">
+  <!-- Precarichiamo il carattere e definiamo dove trovare Three.js e i suoi moduli locali. -->
+  <link rel="preload" href="../assets/fonts/Roboto.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="hypernet-viewer.css?v=window-maximize">
+  <script type="importmap">{"imports":{"three":"../assets/vendor/three/build/three.module.js","three/addons/":"../assets/vendor/three/examples/jsm/"}}</script>
+  <!-- Il primo modulo prepara la scena. Il secondo sincronizza il prologo con il suono del modem. -->
+  <script type="module" src="hypernet-viewer.js?v=without-explore"></script>
+  <script type="module" src="connection-intro.js?v=remember-entry"></script>
+</head>
+<body>
+  <!-- Il prologo rimane nascosto finché lo script verifica se la visita è già iniziata. -->
+  <section id="connection-intro" aria-label="Connection prologue" hidden>
+    <button id="connect" type="button">Connect</button>
+    <!-- Le parti del titolo sono separate per animare la sostituzione del prefisso. -->
+    <div id="connection-scene" hidden>
+      <h2 id="connection-title" aria-label="hypernet" aria-hidden="true"><span class="connection-word-part" data-width="inter"><span id="connection-prefix"><span id="connection-prefix-text"></span></span></span><span class="connection-word-part" data-width="net"><span id="connection-suffix"></span></span></h2>
+    </div>
+    <button id="skip-connection" type="button">Skip intro</button>
+    <!-- The Sound of dial-up Internet by wtermini (CC0).
+         https://freesound.org/people/wtermini/sounds/546450/ -->
+    <audio id="dial-up" preload="auto" src="../assets/audio/dial-up-connection.m4a"></audio>
+  </section>
+  <!-- Il contenitore principale sovrappone i comandi HTML alla scena disegnata nel canvas. -->
+  <main id="viewer" aria-label="Explorable data vortex">
+    <canvas id="field" tabindex="0" aria-label="Interactive vortex. Outside: drag to orbit. Inside: drag to look, WASD to move, Q and E to change height."></canvas>
+
+
+    <!-- Il menu di sinistra associa ciascuna posizione alla vista indicata da data-view. -->
+    <nav id="view-selector" class="barcode-selector" aria-label="Project views" hidden>
+      <input id="view-position" class="barcode-track" type="range" min="0" max="6" step="0.01" value="0" aria-label="Project view" aria-valuetext="Observe">
+      <div id="view-stops" class="barcode-stops">
+        <button type="button" data-view="system">Observe</button>
+        <button type="button" data-view="brief">Understand</button>
+        <button type="button" data-view="concept">Map</button>
+        <button type="button" data-view="section">Cut</button>
+        <button type="button" data-view="vortex">Questioning</button>
+        <button type="button" data-view="unfold">Unfold</button>
+        <button type="button" data-view="explore">Inhabit</button>
+      </div>
+    </nav>
+    <!-- Understand permette di ruotare il cubo fino alla faccia scelta. -->
+    <nav id="face-selector" class="barcode-selector" aria-label="Understand cube faces" hidden>
+      <input id="face-position" class="barcode-track" type="range" min="0" max="3" step="1" value="0" aria-label="Cube face" aria-valuetext="Brief">
+      <div class="barcode-stops">
+        <button type="button">Brief</button>
+        <button type="button">Diagram</button>
+        <button type="button">Hypernet</button>
+        <button type="button">Seven layers</button>
+      </div>
+    </nav>
+    <!-- In Map i sette pulsanti seguono l’ordine verticale dei piani del modello. -->
+    <nav id="plane-selector" class="barcode-selector" aria-label="Map planes" hidden>
+      <input id="plane-position" class="barcode-track" type="range" min="1" max="7" step="1" value="1" aria-label="Map plane" aria-valuetext="All planes">
+      <div id="plane-stops" class="barcode-stops">
+        <button type="button">Ownership</button>
+        <button type="button">Accessibility</button>
+        <button type="button">Geopolitics</button>
+        <button type="button">Extraction</button>
+        <button type="button">Epistemology</button>
+        <button type="button">Authenticity</button>
+        <button type="button">Resistance</button>
+      </div>
+    </nav>
+    <!-- Cut mostra il termine selezionato dal cursore alfabetico. -->
+    <div id="term-selector" class="barcode-selector" role="group" aria-label="Cut terms" hidden>
+      <input id="term-position" class="barcode-track" type="range" min="1" max="1" step="1" value="1" aria-label="Semantic term">
+      <div class="term-readout">
+        <strong id="term-name"></strong>
+      </div>
+    </div>
+    <!-- Questioning collega la domanda al livello a cui si riferisce. -->
+    <div id="question-selector" class="barcode-selector" role="group" aria-label="Questioning planes" hidden>
+      <input id="question-position" class="barcode-track" type="range" min="1" max="7" step="1" value="1" aria-label="Plane question">
+      <div id="question-readout" class="term-readout">
+        <strong id="question-layer"></strong>
+        <span id="question-text"></span>
+      </div>
+    </div>
+    <ol id="unfold-strips" aria-label="Unfolded layers" hidden></ol>
+    <!-- Il dialogo di Unfold riceve il contenuto della striscia selezionata. -->
+    <dialog id="unfold-story" aria-labelledby="unfold-story-title">
+      <header><h2 id="unfold-story-title"></h2><form method="dialog"><button autofocus aria-label="Close story">×</button></form></header>
+      <div id="unfold-story-content"></div>
+    </dialog>
+    <div class="edge-text" aria-hidden="true">TERRITORY IS AN INTERFACE IS A TERRITORY IS AN INTERFACE</div>
+    <button id="enter-vortex" class="enter" type="button" disabled><span>DON’T JUST<br>LOOK AT IT.</span><strong>INHABIT ↘</strong></button>
+    <!-- Il menu dei livelli distingue la scelta del piano dall’ingresso nella stanza. -->
+    <nav class="level-nav" aria-label="Level navigation" hidden>
+      <details open><summary>LEVELS <output id="selected-level">03 / 07</output></summary>
+        <p id="level-menu-help">Select to highlight. INHABIT to go inside.</p>
+        <div id="level-list"></div>
+        <div class="level-step"><button id="level-prev" aria-label="Previous level">↑ Previous</button><button id="level-next" aria-label="Next level">Next ↓</button></div>
+        <button id="level-overview">↶ Overview</button>
+      </details>
+    </nav>
+    <button id="ownership-play" type="button" hidden>Play projection</button>
+    <!-- Il pannello raccoglie i controlli di visibilità, movimento e ripristino della scena. -->
+    <aside class="panel" aria-label="Exploration tools" hidden>
+      <details><summary>↗ ANATOMY OF THE FIELD <span>LAYERS</span></summary><fieldset id="layers" disabled><legend>Visible geometry</legend><div id="layer-list"></div></fieldset></details>
+      <div class="instrument-row"><button id="spatial-play" type="button" aria-pressed="true">Pause data motion Ⅱ</button><button id="rotation" type="button" aria-pressed="true">Orbit ↻</button></div>
+      <label class="wall-control" for="wall-height">STRETCH THE WALLS <input id="wall-height" type="range" min="0" max="150" value="100"><output id="wall-value">100%</output></label>
+      <div class="instrument-row"><button id="reset-view" type="button" disabled>↶ Reset view</button><button id="data-info" type="button" aria-expanded="false" aria-controls="evidence">? Read the evidence</button></div>
+      <p id="spatial-status" role="status">Caricamento atlante…</p>
+    </aside>
+    <!-- Le note contestuali spiegano i dati della stanza aperta. -->
+    <section id="evidence" hidden><button id="close-evidence" aria-label="Close data note">×</button><h2>A location is an estimate.</h2><p>244 country / organization records. Amazon, Meta, Google, Microsoft. BGP snapshot: 01.10.2026.</p><p>The maps show observed IPv4 address space associated with selected organizations and estimated countries. They do not measure traffic, legal ownership or server buildings. Color: national share (power scale, gamma 0.3). Fixed-size, fixed-spacing points form a cartographic texture, not observed locations.</p><p>Repetition across walls is spatial, not quantitative. Source: Assignment 03 / Spatial Relatedness.</p></section>
+    <!-- La barra temporale permette di passare direttamente ai capitoli dell’atlante. -->
+    <nav id="story-dock" aria-label="Atlas storyboard" hidden>
+      <p class="story-plane-label">PLANE 03 / SPATIAL RELATEDNESS</p>
+      <div id="story-chapters"></div>
+      <label for="story-position">STORY POSITION <output id="story-time">00 / 32s</output></label>
+      <input id="story-position" type="range" min="0" max="32" step="0.05" value="0" aria-label="Storyboard position">
+    </nav>
+    <!-- Lo storyboard riunisce la tavola corrente e i record che la descrivono. -->
+    <section id="storyboard" hidden role="dialog" aria-modal="true" aria-labelledby="story-heading" tabindex="-1">
+      <header class="story-header"><div><p>Hypernet / PLANE 03</p><h2 id="story-heading">An atlas, in sequence.</h2></div><button id="story-close" type="button">Back to vortex ↗</button></header>
+      <nav id="reading-chapters" aria-label="Storyboard chapters"></nav>
+      <div class="story-workspace">
+        <article class="story-stage">
+          <div class="plate-heading"><p id="plate-number"></p><h3 id="plate-title"></h3></div>
+          <!-- I controlli della mappa cambiano tavola e ingrandimento. -->
+          <div class="map-tools"><button id="story-prev" aria-label="Previous plate">← Previous</button><button id="story-next" aria-label="Next plate">Next →</button><button id="map-zoom" aria-pressed="false">Zoom in +</button><a id="plate-preview" target="_blank" rel="noopener">Original image ↗</a><a id="plate-pdf" target="_blank" rel="noopener">PDF ↗</a></div>
+          <div class="plate-viewport" id="plate-viewport"><img id="plate-image" alt=""></div>
+          <p id="plate-metric"></p><p id="story-question"></p><p id="story-reading"></p>
+        </article>
+        <article class="story-inspector" aria-label="Selected plate data">
+          <!-- Il pannello dei dati permette di cercare, ordinare ed esportare i record. -->
+          <div class="data-heading"><h3>Plate data</h3><button id="story-export" type="button">Download CSV ↓</button></div>
+          <label for="story-search">Search country, code or organization<input id="story-search" type="search" placeholder="Italy, US, Amazon…"></label>
+          <p id="story-data-note"></p>
+          <div class="story-table-wrap"><table><thead><tr><th aria-sort="none"><button data-sort="name">Country ↕</button></th><th aria-sort="none"><button data-sort="company">Organization ↕</button></th><th aria-sort="descending"><button data-sort="amount">IPv4 ↓</button></th><th aria-sort="none"><button data-sort="share">Share % ↕</button></th></tr></thead><tbody id="story-records"></tbody></table></div>
+          <p id="story-record-count" role="status"></p>
+        </article>
+      </div>
+      <!-- JavaScript inserisce qui le miniature delle tavole per la navigazione diretta. -->
+      <nav id="story-filmstrip" aria-label="The twenty storyboard plates"></nav>
+      <p class="story-disclaimer">One plate at a time. Search and CSV refer to the selected plate dataset. — means unavailable. Scales and sources are shown on the maps.</p>
+    </section>
+    <p id="status" role="status">Assembling the field…</p>
+    <div class="ticker" aria-hidden="true" hidden><div>THE INTERNET IS NOT ELSEWHERE ↗ WHOSE WORLD / HOW WIDE / WHICH WEB ↗ THE INTERNET IS NOT ELSEWHERE ↗ WHOSE WORLD / HOW WIDE / WHICH WEB ↗ </div></div>
+    <noscript>Enable JavaScript to explore the vortex.</noscript>
+  </main>
+  <!-- I comandi del modem permettono di mettere in pausa il suono e spostarsi nel tempo. -->
+  <div id="modem-controls" hidden>
+    <label for="modem-position">Dial-up</label>
+    <output id="modem-time">0:00 / 0:00</output>
+    <button id="modem-toggle" type="button">Play</button>
+    <input id="modem-position" type="range" min="0" max="0" value="0" step=".1" disabled>
+  </div>
+  <!-- Il cursore di costruzione regola la frazione di geometria mostrata. -->
+  <div id="construction-timeline" hidden>
+    <label for="construction-position">Construction preview</label>
+    <input id="construction-position" type="range" min="0" max="100" step="1" value="0">
+  </div>
+</body>
+</html>

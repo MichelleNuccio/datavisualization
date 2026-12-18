@@ -1,0 +1,736 @@
+/* Definiamo la palette e le dimensioni di base condivise dal visualizzatore. */
+:root { color-scheme: dark; color: #f5f5df; background: #0000ff; font-family: "SFMono-Regular",Consolas,monospace; --acid:#deff00; --paper:#f3f1dd; }
+* { box-sizing:border-box; }
+body { margin:0; }
+/* Il contenitore occupa la finestra e nasconde i comandi durante la formazione del modello. */
+#viewer { height:100dvh; position:relative; overflow:hidden; background:#050505; }
+#viewer.is-forming > :not(#field):not(.plane-keywords) { visibility:hidden; }
+/* Le parole vengono spostate da JavaScript sopra i rispettivi punti 3D. */
+.plane-keywords { position:absolute; inset:0; pointer-events:none; }
+.plane-keywords span {
+  position:absolute; left:0; top:0; white-space:nowrap; color:#00ff00;
+  font:300 10px 'Roboto', sans-serif; text-shadow:0 0 3px #000, 0 0 3px #000;
+}
+/* I due cursori temporali condividono posizione e stile per mantenere coerenti le fasi introduttive. */
+#construction-timeline, #modem-controls {
+  position:fixed;
+  z-index:101;
+  right:1.25rem;
+  display:grid;
+  gap:.35rem;
+  width:min(15rem, calc(100vw - 2.5rem));
+  padding:.5rem .65rem;
+  color:#ffa3ff;
+  background:#050505ec;
+  font:300 .75rem 'Roboto', sans-serif;
+}
+#construction-timeline { top:4.6rem; }
+#construction-position { width:100%; margin:0; accent-color:#ffa3ff; }
+/* Disponiamo i comandi audio accanto al tempo di riproduzione. */
+#modem-controls {
+  top:.75rem;
+  grid-template-columns:auto 1fr;
+  align-items:center;
+}
+#modem-time { text-align:right; font-variant-numeric:tabular-nums; }
+#modem-toggle { padding:.3rem .45rem; }
+#modem-position { width:100%; min-width:0; margin:0; accent-color:#ffa3ff; }
+/* Il canvas accetta il trascinamento. Un secondo livello conserva il fotogramma della dissolvenza. */
+#field { width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+#field:active { cursor:grabbing; }
+.view-crossfade { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+/* Manteniamo il focus visibile da tastiera e distinguiamo i comandi disabilitati. */
+button,input,summary { font:inherit; }
+button { cursor:pointer; color:inherit; border:1px solid currentColor; background:transparent; padding:9px 10px; font-size:10px; }
+button:hover:enabled { color:#0000ff; background:var(--acid); }
+button:disabled { opacity:.4; cursor:wait; }
+button:focus-visible,summary:focus-visible,input:focus-visible,#field:focus-visible { outline:2px solid #ff8bd6; outline-offset:4px; }
+
+/* La gerarchia tipografica separa il titolo dalle informazioni di edizione. */
+.edition { font-size:9px; letter-spacing:.07em; margin:0 0 22px; }
+.edition span { margin-left:35px; color:var(--acid); }
+h1 { font-family:Arial,Helvetica,sans-serif; font-size:clamp(35px,5.5vw,90px); letter-spacing:-.075em; line-height:.82; margin:0; font-weight:900; }
+h1 em { font-family:Georgia,serif; font-weight:400; letter-spacing:-.07em; }
+
+/* Il testo perimetrale incornicia la scena senza partecipare al disegno 3D. */
+.edge-text { position:absolute; top:41%; left:12px; writing-mode:vertical-rl; font-size:9px; letter-spacing:.12em; pointer-events:none; }
+
+
+
+/* Il pulsante di ingresso cambia aspetto quando è disponibile. */
+.enter { position:absolute; right:5vw; top:19%; border-radius:50%; width:190px; height:135px; transform:rotate(11deg); background:var(--acid); color:#0000ff; border:none; box-shadow:6px 6px 0 #00008b; }
+.enter span { font-size:10px; display:block; line-height:1.3; margin-bottom:6px; }
+.enter strong { font-size:29px; font-family:Georgia,serif; font-style:italic; font-weight:400; }
+.enter:hover:enabled { background:#ff8bd6; transform:rotate(-5deg); }
+/* La navigazione verticale evidenzia il livello corrente tramite aria-current. */
+.level-nav { position:absolute; right:24px; top:42%; font-size:8px; text-align:center; }
+.level-nav>span { display:block; margin:8px 0; }
+#level-list { display:grid; gap:3px; }
+#level-list button { padding:5px 8px; border-color:#ffffff55; font-size:9px; }
+#level-list button[aria-current="true"] { background:var(--acid); color:#0000ff; transform:translateX(-12px); border-color:var(--acid); }
+/* Il pannello raggruppa i livelli del modello in sezioni richiudibili. */
+.panel { position:absolute; left:30px; bottom:77px; width:300px; font-size:9px; }
+.panel details { border-top:1px solid; margin-bottom:9px; }
+summary { cursor:pointer; padding:12px 0; list-style:none; font-size:10px; }
+summary span { float:right; color:var(--acid); }
+fieldset { border:0; margin:0 0 14px; padding:5px 12px; background:#0000ffed; }
+legend { font-size:8px; opacity:.5; }
+.layer { display:flex; align-items:center; gap:10px; padding:5px 0; }
+.layer input { accent-color:var(--acid); }
+.layer:has(input:disabled) { opacity:.4; }
+/* Allineiamo pulsanti, cursore delle pareti e valore numerico. */
+.instrument-row { display:flex; gap:6px; margin:6px 0; }
+.instrument-row button { flex:1; padding:8px 4px; font-size:9px; }
+.wall-control { display:flex; align-items:center; gap:8px; font-size:8px; margin:15px 0; }
+.wall-control input { width:80px; min-width:0; accent-color:var(--acid); }
+.wall-control output { width:30px; }
+#spatial-status { opacity:.55; font-size:8px; margin:9px 0 0; }
+
+/* Il testo scorre su una sola riga. I messaggi di stato restano indipendenti dall’animazione. */
+.ticker { position:absolute; bottom:0; height:29px; width:100%; color:#0000ff; background:var(--paper); border-top:1px solid #0000ff; overflow:hidden; font-family:Arial,sans-serif; font-weight:bold; font-size:16px; line-height:29px; letter-spacing:-.04em; pointer-events:none; }
+.ticker div { white-space:nowrap; width:max-content; animation:ticker 24s linear infinite; }
+@keyframes ticker { to { transform:translateX(-50%); } }
+#status { position:absolute; top:75px; right:30px; max-width:260px; font-size:11px; }
+#status:not([hidden]) { top:220px; left:30px; right:auto; color:var(--acid); background:#0000ffcc; }
+/* Gli elementi con hidden devono sparire anche quando altre regole impostano display. */
+[hidden] { display:none!important; }
+#evidence { position:absolute; z-index:8; left:50%; top:50%; transform:translate(-50%,-50%) rotate(-2deg); width:min(480px,90vw); padding:28px; background:var(--paper); color:#0000ff; border:1px solid; box-shadow:12px 12px 0 #000080; }
+#evidence h2 { font-family:Georgia,serif; font-size:34px; font-weight:400; letter-spacing:-.04em; }
+#evidence p { font-size:11px; line-height:1.7; }
+#close-evidence { float:right; font-size:20px; }
+
+
+/* All’interno delle stanze riduciamo lo spazio occupato dai controlli. */
+.inside .edition { margin-bottom:14px; font-size:8px; }
+.inside .enter { top:100px; right:27px; width:110px; height:78px; }
+.inside .enter span { font-size:8px; }
+.inside .enter strong { font-size:20px; }
+.inside .panel { opacity:.85; }
+noscript { position:absolute; top:45%; left:30px; }
+/* Su schermi piccoli adattiamo la posizione dei comandi allo spazio disponibile. */
+@media(max-width:700px) {
+ .edition { font-size:7px; margin-bottom:18px; }.edition span { display:none; }
+ h1 { font-size:11vw; }
+
+ .enter { right:20px; top:26%; width:128px; height:95px; }.enter strong { font-size:24px; }.enter span { font-size:8px; }
+ .level-nav { right:10px; top:43%; }.level-nav>span { font-size:6px; }#level-list { gap:2px; }#level-list button { font-size:8px; padding:3px 6px; }
+ .panel { left:18px; width:260px; bottom:85px; }.edge-text { display:none; }
+
+.inside .panel { width:225px; bottom:142px; }.inside .panel details { display:none; }
+ .inside .enter { right:15px; top:22px; width:100px; height:75px; }.inside .edition { max-width:190px; font-size:6px; }
+ #status { top:210px; left:18px; right:auto; max-width:calc(100vw - 180px); font-size:9px; }
+}
+/* Rispettiamo la preferenza di sistema per la riduzione del movimento. */
+@media(prefers-reduced-motion:reduce) { .ticker div { animation:none; } }
+.inside #viewer::after { content:'+'; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font:300 20px monospace; color:#deff0099; pointer-events:none; }
+button[aria-pressed="false"]#rotation { opacity:.6; }
+
+/* La barra dei capitoli resta accessibile durante la riproduzione dell’atlante. */
+/* A timeline in the field, and a stable reading room behind the animation. */
+#story-dock { position:absolute; bottom:83px; left:50%; transform:translateX(-50%); width:min(455px,40vw); padding:12px; border-top:1px solid var(--acid); background:#0000ffed; font-size:8px; }
+#story-investigate { background:var(--acid); color:#0000ff; width:100%; font-size:11px; font-weight:bold; }
+#story-chapters { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:9px 0 12px; }
+#story-chapters button { font-size:7px; padding:6px 3px; text-align:left; border-color:#ffffff66; }
+#story-chapters button[aria-current="true"] { border-color:var(--acid); color:var(--acid); }
+#story-dock label { display:flex; justify-content:space-between; }
+#story-position { width:100%; accent-color:var(--acid); height:12px; margin:7px 0 0; }
+.inside #story-dock { left:auto; right:25px; top:195px; bottom:auto; width:240px; transform:none; }
+.inside #story-chapters { grid-template-columns:repeat(2,1fr); }
+/* Lo storyboard divide lo spazio tra la mappa e i dati consultabili. */
+#storyboard { position:absolute; z-index:30; inset:14px; padding:22px; background:#05051bf5; border:1px solid var(--acid); display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+.story-header { display:flex; justify-content:space-between; gap:20px; align-items:start; }
+.story-header p { font-size:9px; color:var(--acid); margin:0 0 7px; }
+.story-header h2 { margin:0; font-family:Georgia,serif; font-size:clamp(24px,3vw,44px); font-weight:400; letter-spacing:-.04em; }
+.story-header>button { font-size:9px; }
+.story-workspace { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr); gap:24px; flex:1; min-height:0; }
+.story-stage { min-width:0; overflow:auto; }
+#story-canvas { display:block; width:100%; aspect-ratio:2; background:#05051b; cursor:crosshair; border:1px solid #bdbdff44; }
+/* I comandi di riproduzione condividono la stessa riga. */
+.story-transport { display:flex; gap:5px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+.story-transport button { font-size:10px; }
+#story-question { margin:0 0 0 12px; font-size:11px; color:var(--acid); flex:1; min-width:180px; }
+#story-reading { font:17px/1.5 Georgia,serif; color:var(--paper); max-width:720px; }
+.story-inspector { min-width:0; overflow:auto; padding-right:10px; scrollbar-width:thin; }
+#plate-number { color:var(--acid); font-size:9px; margin:0 0 8px; }
+#plate-title { font:24px/1.1 Georgia,serif; margin:0 0 14px; }
+#plate-image { display:block; width:100%; height:auto; }
+#plate-preview { display:block; border:1px solid #bdbdff55; }
+#plate-metric,#story-data-note { font-size:10px; line-height:1.6; color:#bdbdff; }
+#plate-pdf { color:var(--acid); font-size:9px; display:inline-block; padding:8px 0 17px; }
+.story-inspector label { font-size:8px; display:block; }
+/* La ricerca e la tabella occupano il pannello dei record. */
+#story-search { display:block; width:100%; margin:7px 0; background:transparent; border:1px solid #bdbdff; color:white; padding:10px; font-size:11px; }
+.story-table-wrap { max-height:240px; overflow:auto; scrollbar-width:thin; }
+.story-inspector table { width:100%; border-collapse:collapse; font-size:9px; }
+.story-inspector th { text-align:left; position:sticky; top:0; background:#05051b; color:var(--acid); font-weight:400; }
+.story-inspector td,.story-inspector th { border-bottom:1px solid #bdbdff33; padding:8px 5px; vertical-align:top; }
+.story-inspector th:not(:first-child),.story-inspector td:not(:first-child) { text-align:right; white-space:nowrap; }
+#story-record-count { font-size:9px; color:var(--acid); }
+#story-filmstrip { display:flex; flex-shrink:0; gap:8px; overflow:auto; padding:7px 2px; scrollbar-width:thin; }
+#story-filmstrip button { min-width:130px; width:130px; padding:4px; text-align:left; border-color:#bdbdff66; }
+#story-filmstrip button[aria-current="true"] { border:2px solid var(--acid); background:#191934; color:var(--acid); }
+#story-filmstrip img { width:100%; display:block; }
+#story-filmstrip span { display:block; font-size:8px; margin:6px 0 1px; line-height:1.4; }
+.story-disclaimer { font-size:8px; color:#bdbdff; margin:0; }
+.investigating #viewer::after { display:none; }
+@media(max-width:1000px) { #story-dock { width:310px; left:auto; right:45px; bottom:57px; transform:none; } .story-workspace { grid-template-columns:minmax(0,1.2fr) minmax(260px,1fr); gap:15px; } }
+@media(max-width:700px) {
+ #story-dock { left:18px; right:18px; bottom:68px; width:auto; }.panel { bottom:230px; width:220px; }
+ #story-chapters { margin:7px 0; }#story-investigate { font-size:9px; }.panel details { margin-bottom:3px; }.panel summary { font-size:8px; padding:8px 0; }
+ .inside #story-dock { top:130px; right:16px; width:175px; left:auto; padding:8px; }.inside #story-chapters { gap:3px; }.inside .panel { bottom:140px; }
+ #storyboard { inset:6px; padding:12px; gap:10px; overflow:auto; }.story-header { gap:10px; }.story-header h2 { font-size:25px; }.story-header>button { max-width:130px; font-size:8px; padding:7px; }
+ .story-workspace { display:block; overflow:visible; flex:none; }.story-stage { overflow:visible; }#story-reading { font-size:14px; }.story-inspector { border-top:1px solid #bdbdff55; margin-top:15px; padding:15px 0; overflow:visible; }
+ #plate-image { max-height:300px; object-fit:contain; }.story-table-wrap { max-height:210px; }#story-filmstrip { overflow:auto; flex-shrink:0; }#story-filmstrip button { min-width:100px; width:100px; }.story-disclaimer { line-height:1.5; }
+}
+.story-scrub-label { display:flex; justify-content:space-between; margin-top:16px; font-size:8px; color:#bdbdff; }
+#story-scrub { display:block; width:100%; margin:8px 0 15px; accent-color:var(--acid); }
+
+.story-plane-label { margin:0 0 10px; font-size:8px; letter-spacing:.08em; color:var(--acid); }
+
+/* La modalità di lettura usa una superficie chiara per distinguere le tavole dalla scena. */
+/* The reading storyboard is a stable document surface, independent of the moving plane. */
+#storyboard { inset:0; padding:24px 28px 16px; gap:14px; background:#f4f3ed; color:#15152b; border:0; font-family:Arial,Helvetica,sans-serif; }
+.story-header { align-items:center; border-bottom:1px solid #cdccd3; padding-bottom:15px; }
+.story-header p { color:#0000ff; font:10px monospace; letter-spacing:.06em; }
+.story-header h2 { font:500 29px/1.1 Arial,Helvetica,sans-serif; letter-spacing:-.04em; }
+#story-close { color:#0000ff; border-color:#0000ff; font-size:11px; padding:10px 14px; }
+#reading-chapters { display:flex; gap:8px; flex-shrink:0; }
+#reading-chapters button { color:#47475c; border:1px solid #cdccd3; padding:10px 15px; font:11px monospace; }
+#reading-chapters button[aria-current="true"] { background:#0000ff; color:white; border-color:#0000ff; }
+.story-workspace { grid-template-columns:minmax(0,1.4fr) minmax(390px,1fr); gap:26px; }
+.story-stage { display:flex; flex-direction:column; min-height:0; overflow:auto; padding-right:3px; }
+.plate-heading { display:flex; flex-wrap:wrap; gap:8px 15px; align-items:baseline; margin-bottom:10px; }
+#plate-number { color:#0000ff; font:10px monospace; margin:0; }
+#plate-title { font:500 23px/1.15 Arial,Helvetica,sans-serif; letter-spacing:-.03em; margin:0; }
+.map-tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; }
+.map-tools button { color:#15152b; border-color:#cdccd3; font-size:11px; padding:7px 10px; }
+.map-tools a { color:#0000ff; font-size:11px; padding:6px; text-underline-offset:3px; }
+#plate-pdf { display:inline; padding:6px; font-size:11px; color:#0000ff; }
+.plate-viewport { overflow:auto; border:1px solid #cdccd3; background:#05051b; flex-shrink:0; max-height:60dvh; }
+#plate-image { width:100%; max-height:none; height:auto; display:block; object-fit:contain; }
+.plate-viewport.zoomed #plate-image { width:180%; max-width:none; }
+#plate-metric { color:#4f4f63; font:11px/1.5 monospace; margin:10px 0; }
+#story-question { margin:4px 0; color:#15152b; font:bold 16px/1.4 Arial,Helvetica,sans-serif; flex:none; }
+#story-reading { font:13px/1.6 Arial,Helvetica,sans-serif; color:#555568; margin:5px 0 0; }
+/* L’area dei record può scorrere indipendentemente dalla tavola. */
+.story-inspector { display:flex; flex-direction:column; padding:0 0 0 22px; border-left:1px solid #cdccd3; overflow:hidden; }
+.data-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:18px; }
+.data-heading h3 { font:500 19px Arial,Helvetica,sans-serif; letter-spacing:-.02em; margin:0; }
+#story-export { background:#0000ff; color:white; border-color:#0000ff; font-size:11px; padding:9px 12px; }
+.story-inspector label { font:11px Arial,Helvetica,sans-serif; color:#4f4f63; }
+#story-search { background:white; border:1px solid #b8b8c6; border-radius:0; color:#15152b; padding:11px 12px; font:14px Arial,Helvetica,sans-serif; margin:7px 0 0; }
+#story-data-note { font:12px/1.5 Arial,Helvetica,sans-serif; color:#555568; margin:12px 0; }
+.story-table-wrap { max-height:none; min-height:150px; flex:1; border-top:1px solid #b8b8c6; background:white; overflow:auto; }
+.story-inspector table { font:12px/1.45 Arial,Helvetica,sans-serif; font-variant-numeric:tabular-nums; }
+.story-inspector th { background:#eae9e3; color:#15152b; padding:0; z-index:1; }
+.story-inspector th button { width:100%; border:0; color:#15152b; text-align:left; font:11px Arial,Helvetica,sans-serif; padding:12px 8px; white-space:nowrap; }
+.story-inspector th button:hover { background:#d9d8d0; color:#0000ff; }
+.story-inspector td { border-color:#e6e5e0; padding:11px 8px; }
+.story-inspector tr:nth-child(even) td { background:#f8f8f5; }
+.story-inspector td:nth-child(2) { text-align:left; white-space:normal; }
+.story-inspector td:nth-child(n+3) { text-align:right; }
+#story-record-count { color:#555568; font:11px Arial,Helvetica,sans-serif; margin:10px 0 0; }
+#story-filmstrip { border-top:1px solid #cdccd3; padding:12px 0 5px; gap:10px; }
+#story-filmstrip button { width:132px; min-width:132px; padding:6px; color:#44445a; border:1px solid #cdccd3; background:white; }
+#story-filmstrip button[aria-current="true"] { border:2px solid #0000ff; padding:5px; color:#0000ff; background:white; }
+#story-filmstrip span { font:10px/1.35 Arial,Helvetica,sans-serif; }
+.story-disclaimer { color:#626274; font:10px/1.4 Arial,Helvetica,sans-serif; }
+#storyboard button:focus-visible,#storyboard a:focus-visible,#storyboard input:focus-visible { outline:2px solid #0000ff; outline-offset:3px; }
+@media(max-width:1000px) { .story-workspace { grid-template-columns:minmax(0,1fr) minmax(350px,1fr); gap:18px; }#reading-chapters button { font-size:9px; padding:8px 10px; } }
+/* Su schermi stretti riorganizziamo la finestra di lettura. */
+@media(max-width:700px) {
+ #storyboard { padding:16px; gap:12px; overflow:auto; }.story-header { align-items:start; }.story-header h2 { font-size:23px; }#story-close { font-size:9px; padding:8px; max-width:125px; }
+ #reading-chapters { display:grid; grid-template-columns:1fr 1fr; gap:5px; }#reading-chapters button { text-align:left; font-size:9px; }
+ .story-workspace { display:block; flex:none; }.story-stage { overflow:visible; }.story-inspector { border-left:0; border-top:1px solid #cdccd3; padding:18px 0 0; margin-top:18px; overflow:visible; }
+ #plate-title { font-size:20px; }.plate-viewport { max-height:65dvh; }#plate-image { max-height:none; }
+ .story-table-wrap { height:360px; max-height:55dvh; flex:none; }.story-inspector table { font-size:12px; }#story-filmstrip button { width:110px; min-width:110px; }#story-filmstrip { flex-shrink:0; }
+}
+#storyboard button:hover:enabled { background:#e8e8ff; color:#0000ff; }
+/* Il lettore dei cavi mantiene separati mappa, dati e codice. */
+#cable-reader { position:absolute; z-index:30; inset:0; display:flex; flex-direction:column; gap:18px; padding:24px 28px; background:#f4f3ed; color:#15152b; font-family:Arial,Helvetica,sans-serif; overflow:hidden; }
+#cable-reader button { color:#0000ff; border-color:#b8b8c6; font:11px Arial,Helvetica,sans-serif; }
+#cable-reader button:hover { background:#e8e8ff; }
+.cable-workspace { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(400px,1fr); gap:26px; }
+.cable-map { overflow:auto; min-width:0; }.cable-map h3 { font-size:22px; font-weight:500; margin:0 0 12px; }.cable-map a { color:#0000ff; font-size:11px; }
+#cable-figure { display:block; width:100%; height:auto; margin-top:12px; }
+.cable-map p,.cable-data p { font:12px/1.6 Arial,Helvetica,sans-serif; color:#555568; }
+.cable-data { display:flex; flex-direction:column; min-height:0; border-left:1px solid #cdccd3; padding-left:22px; }
+.cable-data label { font-size:11px; }#cable-search { display:block; width:100%; background:white; color:#15152b; padding:11px 12px; margin-top:8px; border:1px solid #b8b8c6; font-size:14px; }
+.cable-table-wrap { flex:1; overflow:auto; min-height:140px; background:white; border:1px solid #dedee5; }
+.cable-table-wrap table { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }.cable-table-wrap td,.cable-table-wrap th { padding:10px 8px; border-bottom:1px solid #e6e5e0; vertical-align:top; text-align:left; }.cable-table-wrap th { position:sticky; top:0; background:#eae9e3; }.cable-table-wrap td:nth-child(3) { text-align:right; white-space:nowrap; }.cable-table-wrap tr:nth-child(even) td { background:#f8f8f5; }
+#cable-figures { display:flex; gap:8px; overflow:auto; padding:12px 0 0; border-top:1px solid #cdccd3; flex-shrink:0; }#cable-figures button { min-width:150px; max-width:200px; text-align:left; line-height:1.4; }#cable-figures button[aria-current="true"] { background:#0000ff; color:white; border-color:#0000ff; }
+#cable-reader a:focus-visible,#cable-reader button:focus-visible,#cable-reader input:focus-visible { outline:2px solid #0000ff; outline-offset:3px; }
+@media(max-width:700px) { #cable-reader { padding:16px; overflow:auto; }.cable-workspace { display:block; flex:none; }.cable-map { overflow:visible; }.cable-data { border-left:0; padding:20px 0 0; margin-top:20px; border-top:1px solid #cdccd3; }.cable-table-wrap { height:360px; max-height:55dvh; flex:none; } }
+.cable-data { overflow:auto; }
+.cable-table-wrap { flex:none; height:260px; min-height:180px; }
+.cable-code-panel { margin-top:15px; border-top:1px solid #cdccd3; padding-top:16px; }
+.cable-code-panel .data-heading { margin-bottom:10px; }
+.cable-code-panel h3 { font-size:16px; }
+.cable-code-panel a { font-size:11px; color:#0000ff; }
+#cable-code { white-space:pre; overflow:auto; background:#101424; color:#dedff2; padding:16px; max-height:420px; font:12px/1.65 Consolas,monospace; tab-size:4; }
+/* I comandi permettono di scegliere un piano prima di entrarvi. */
+/* Level selection is separate from entering the vortex. */
+.level-nav { right:26px; top:37%; width:210px; padding:12px; border:1px solid #ffffff66; background:#0000ff; text-align:left; }
+.level-nav summary { display:flex; align-items:center; justify-content:space-between; padding:2px 0 9px; font-size:11px; letter-spacing:.08em; }
+.level-nav summary output { color:var(--acid); font-size:10px; }
+#level-menu-help { font-size:9px; line-height:1.5; opacity:.75; margin:0 0 12px; }
+#level-list { gap:4px; }
+#level-list button { display:grid; grid-template-columns:22px 1fr; gap:3px 7px; padding:8px; text-align:left; border-color:#ffffff44; }
+#level-list button>span:first-child { grid-row:span 2; font-size:16px; align-self:center; }
+#level-list button>span:nth-child(2) { font-size:10px; }
+#level-list button small { font-size:7px; opacity:.6; }
+#level-list button[aria-current="true"] { transform:none; background:var(--acid); border-color:var(--acid); color:#0000ff; }
+.level-step { display:flex; gap:5px; margin-top:12px; }.level-step button { flex:1; padding:7px 3px; font-size:8px; }
+#level-overview { margin-top:6px; width:100%; font-size:9px; padding:7px; }
+.inside .level-nav { top:190px; }
+@media(max-height:800px) and (min-width:701px) { .level-nav { top:auto; bottom:45px; }#level-list button { padding:5px 8px; }#level-list button small { display:none; }#level-list button>span:first-child { grid-row:auto; font-size:12px; }.inside .level-nav { top:auto; bottom:45px; } }
+@media(max-width:700px) {
+ .level-nav,.inside .level-nav { width:160px; right:14px; top:auto; bottom:85px; padding:10px; }
+ #level-list { max-height:32dvh; overflow:auto; }#level-list button { padding:6px; grid-template-columns:20px 1fr; }#level-list button>span:nth-child(2) { font-size:9px; }#level-list button small { font-size:6px; }#level-menu-help { font-size:8px; }.level-nav summary { font-size:10px; }
+}
+#cable-reader { padding:0; gap:0; background:#0000ff; overflow:hidden; }
+#cable-desktop-frame { border:0; display:block; width:100%; height:100%; flex:1; background:#0000ff; }
+
+
+@font-face {
+  font-family: 'Roboto';
+  src: url('../assets/fonts/Roboto.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 300 400;
+  font-display: swap;
+}
+
+/* Il prologo copre la scena fino alla conclusione della connessione. */
+#connection-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 2rem 1rem;
+  background: #050505;
+  color: #f4f0ec;
+  text-align: center;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 300;
+}
+#connection-intro button {
+  border: 1px solid currentColor;
+  background: transparent;
+  color: #00ff00;
+  padding: .65em 1em;
+  font: 300 1rem 'Roboto', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  cursor: pointer;
+}
+#connection-intro button:focus-visible { outline: 2px solid white; outline-offset: 5px; }
+#connection-intro #connect { font-size: clamp(1.35rem, 4vw, 2rem); }
+/* Le parti del titolo conservano lo spazio necessario durante la sostituzione delle lettere. */
+#connection-scene { width: min(100%, 54rem); }
+#connection-title {
+  min-height: 1em;
+  margin: 0;
+  font: 300 clamp(2.25rem, 11vw, 8rem)/1 'Roboto', sans-serif;
+  letter-spacing: -.055em;
+}
+#connection-title { display: flex; justify-content: center; }
+.connection-word-part {
+  position: relative;
+  text-align: left;
+}
+.connection-word-part::before { content: attr(data-width); visibility: hidden; }
+.connection-word-part > span { position: absolute; top: 0; left: 0; white-space: nowrap; }
+#connection-prefix.is-selected { color: #050505; background: #00ff00; }
+#connection-prefix.is-replacing { display: grid; left: auto; right: 0; width: max-content; }
+#connection-prefix.is-replacing::before {
+  content: 'hyper';
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+#connection-prefix.is-replacing > span { grid-area: 1 / 1; }
+#connection-intro #skip-connection { position: fixed; bottom: 1.25rem; right: 1.25rem; color: #d6d1d1; border-color: transparent; }
+
+/* I selettori verticali trasformano un cursore in una sequenza di barre. */
+.barcode-selector {
+  --view-highlight:#00ff00;
+  position:absolute;
+  z-index:7;
+  top:50%;
+  left:clamp(12px,2.2vw,30px);
+  transform:translateY(-50%);
+  display:flex;
+  gap:8px;
+  align-items:stretch;
+}
+.barcode-track {
+  appearance:none;
+  writing-mode:vertical-lr;
+  direction:ltr;
+  width:24px;
+  height:clamp(190px,39dvh,300px);
+  margin:0;
+  padding:0;
+  background:repeating-linear-gradient(to bottom,#fff 0 1px,transparent 1px 4px,#fff 4px 7px,transparent 7px 10px,#fff 10px 11px,transparent 11px 13px);
+  cursor:ns-resize;
+  touch-action:none;
+}
+/* Personalizziamo il cursore nativo per indicare la posizione corrente lungo le barre. */
+.barcode-track::-webkit-slider-thumb {
+  appearance:none;
+  width:28px;
+  height:26px;
+  border:2px solid #050505;
+  background:var(--view-highlight);
+}
+.barcode-track::-moz-range-thumb {
+  width:24px;
+  height:22px;
+  border:2px solid #050505;
+  border-radius:0;
+  background:var(--view-highlight);
+}
+/* Le etichette dei pulsanti corrispondono alle posizioni del cursore. */
+.barcode-stops { display:flex; flex-direction:column; justify-content:space-between; }
+.barcode-stops button { min-height:26px; padding:4px 5px; text-align:left; background:#050505e8; border-color:transparent; }
+.barcode-stops button:is([aria-current="true"],[aria-pressed="true"]) { color:var(--view-highlight); }
+.barcode-stops button:hover { color:#050505; background:var(--view-highlight); }
+
+#face-selector, #plane-selector, #term-selector, #question-selector { left:auto; right:clamp(12px,2.2vw,30px); flex-direction:row-reverse; }
+#plane-selector .barcode-track { height:clamp(190px,39dvh,300px); }
+#plane-stops button { text-align:right; }
+#plane-position[aria-valuetext="All planes"]::-webkit-slider-thumb { opacity:0; }
+#plane-position[aria-valuetext="All planes"]::-moz-range-thumb { opacity:0; }
+
+#viewer:not([data-view="explore"]) > :is(.enter,.level-nav,.edge-text) { display:none; }
+.inside .edge-text { display:none; }
+#ownership-play {
+  position:absolute;
+  z-index:4;
+  right:clamp(12px,2.2vw,30px);
+  bottom:clamp(12px,2.2vw,30px);
+  padding:.6em .85em;
+  color:#fff;
+  background:#050505;
+  border:1px solid #ffffff66;
+}
+#ownership-play:is(:hover,:focus-visible) { border-color:var(--acid); color:var(--acid); }
+#viewer:not([data-view="explore"]) #field { cursor:default; }
+#viewer:is([data-view="system"],[data-view="vortex"]) #field { cursor:grab; }
+#viewer[data-view="explore"] .edge-text { display:none; }
+
+#viewer[data-view="explore"] .enter:not(:disabled) strong { font-size:clamp(17px,2.3vw,27px); }
+/* Le sette strisce di Unfold dividono lo spazio disponibile in righe uguali. */
+#unfold-strips {
+  position:absolute;
+  z-index:2;
+  inset:0 0 0 clamp(135px,11vw,12rem);
+  display:grid;
+  grid-template-rows:repeat(7,minmax(0,1fr));
+  gap:6px;
+  margin:0;
+  padding:0;
+  overflow:auto;
+  list-style:none;
+  scrollbar-width:thin;
+}
+.film-strip {
+  position:relative;
+  display:flex;
+  align-items:stretch;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  gap:3px;
+  padding:4px 0 0;
+  background:#101010;
+  border:1px solid #00ff00;
+  transform-origin:top left;
+  animation:film-unfold 850ms cubic-bezier(.2,.65,.25,1) both;
+  animation-delay:calc(85ms * var(--strip-index));
+}
+/* Regoliamo le animazioni in base alla direzione di ingresso nella vista. */
+.from-rooms .film-strip { animation:none; }
+#unfold-strips.is-unfolding { overflow:visible; }
+@font-face {
+  font-family:'Roboto Mono';
+  src:url('../assets/fonts/RobotoMono.ttf') format('truetype');
+  font-weight:300;
+  font-display:swap;
+}
+.barcode-question {
+  margin:0;
+  padding:0 8px 3px;
+  color:#fff;
+  font:300 clamp(10px,1.05vw,15px)/1.2 'Roboto Mono',monospace;
+  opacity:var(--film-content-opacity,1);
+}
+/* Il motivo a barre rende riconoscibile la zona interattiva di ogni striscia. */
+.film-barcode {
+  flex:1;
+  min-height:14px;
+  padding:0;
+  border:0;
+  border-inline:clamp(5px,1.25vw,18px) solid #fff;
+  background-color:#fff;
+  opacity:var(--film-content-opacity,1);
+}
+.film-barcode:hover:enabled { filter:contrast(.78); background-color:#fff; }
+.film-barcode:focus-visible { outline-offset:-3px; }
+#unfold-story {
+  width:min(640px,90vw);
+  max-height:85dvh;
+  padding:18px;
+  border:1px solid #00ff00;
+  background:#101010;
+  color:#eee;
+  font:400 14px/1.5 'Roboto',sans-serif;
+}
+/* Lo sfondo del dialogo separa il racconto dalla sequenza sottostante. */
+#unfold-story::backdrop { background:#000b; }
+#unfold-story header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#unfold-story h2 { margin:0; font:300 20px 'Roboto Mono',monospace; }
+#unfold-story button { font-size:16px; }
+#unfold-story .film-atlas { display:block; width:100%; height:auto; margin:12px 0; filter:grayscale(1); }
+#unfold-story .film-terms { border-top:1px solid #444; padding:5px 0; }
+@keyframes film-unfold {
+  from { clip-path:inset(0 0 100% 0); transform:translateY(-14px); }
+  to { clip-path:inset(0); transform:translateY(0); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .film-strip { animation:none; }
+}
+/* Il selettore mostra accanto alle barre la parola o la domanda corrente. */
+.barcode-selector .term-readout {
+  align-self:center;
+  display:grid;
+  gap:4px;
+  max-width:min(22vw, 12rem);
+  padding:6px 8px;
+  color:var(--view-highlight);
+  background:#050505ed;
+  text-align:right;
+  font-size:11px;
+}
+#viewer[data-view="section"] .plane-keywords .selected-term {
+  z-index:1;
+  color:#050505;
+  background:#00ff00;
+  font-weight:600;
+  text-shadow:none;
+}
+
+/* In Cut le parole diventano interattive per seguire le relazioni. */
+#viewer[data-view="section"] .plane-keywords .related-term:not(.selected-term) {
+  color:#fff;
+  background:#050505;
+  outline:1px solid #00ff00;
+}
+
+#question-readout {
+  width:min(26vw, 15rem);
+  max-width:none;
+  font:300 clamp(10px,1.2vw,15px)/1.4 'Roboto',sans-serif;
+}
+
+#question-layer { font-weight:300; }
+#question-text { font-size:.82em; }
+
+button.barcode-question { border:0; text-align:left; }
+button.barcode-question:hover:enabled { color:#fff; background:#242424; }
+.room-fold {
+  position:absolute;
+  inset:0;
+  z-index:6;
+  transform-style:preserve-3d;
+  pointer-events:none;
+}
+/* Le facce della stanza si trasformano durante la piegatura. */
+.room-fold > div {
+  position:absolute;
+  top:0;
+  left:0;
+  background-size:400% 100%;
+  background-repeat:no-repeat;
+  backface-visibility:visible;
+}
+
+#face-selector .barcode-track { height:clamp(130px,25dvh,215px); }
+#face-selector button { text-align:right; }
+
+#unfold-strips.is-folding .film-strip { opacity:.2; transition:opacity 420ms ease; }
+
+/* Adattiamo i comandi ai dispositivi touch e agli schermi piccoli. */
+@media (max-width:700px), (pointer:coarse) and (max-height:500px) {
+  #viewer {
+    --mobile-nav-top:max(8px, env(safe-area-inset-top));
+    --mobile-nav-bottom:max(8px, env(safe-area-inset-bottom));
+    --mobile-nav-left:max(8px, env(safe-area-inset-left));
+    --mobile-nav-right:max(8px, env(safe-area-inset-right));
+    --mobile-view-height:88px;
+  }
+
+  #viewer .barcode-selector {
+    left:var(--mobile-nav-left);
+    right:var(--mobile-nav-right);
+    top:auto;
+    bottom:var(--mobile-nav-bottom);
+    transform:none;
+    flex-direction:column;
+    align-items:stretch;
+    gap:0;
+    background:#050505eb;
+  }
+  #viewer #view-selector {
+    top:var(--mobile-nav-top);
+    bottom:auto;
+  }
+  #view-selector .barcode-track,
+  #face-selector .barcode-track,
+  #plane-selector .barcode-track {
+    display:none;
+  }
+  .barcode-stops {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+  #viewer .barcode-stops button {
+    min-height:44px;
+    padding:4px 2px;
+    font-size:10px;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+
+  #viewer :is(#term-selector,#question-selector) .barcode-track {
+    writing-mode:horizontal-tb;
+    width:100%;
+    height:44px;
+    background:repeating-linear-gradient(to right,#fff 0 1px,transparent 1px 4px,#fff 4px 7px,transparent 7px 10px);
+  }
+  #viewer .barcode-selector .term-readout {
+    max-width:none;
+    width:100%;
+    padding:6px 8px;
+  }
+
+  #unfold-strips {
+    inset:calc(var(--mobile-nav-top) + var(--mobile-view-height) + 6px) var(--mobile-nav-right) var(--mobile-nav-bottom) var(--mobile-nav-left);
+    grid-template-rows:repeat(7,minmax(82px,1fr));
+    overscroll-behavior:contain;
+  }
+  .barcode-question { font-size:12px; }
+  .film-barcode { min-height:44px; touch-action:manipulation; }
+  .inside #viewer::after { display:none; }
+  #connection-intro #skip-connection {
+    bottom:max(1.25rem, env(safe-area-inset-bottom));
+    right:max(1.25rem, env(safe-area-inset-right));
+    min-height:44px;
+  }
+}
+/* Regoliamo le proporzioni dei menu alle larghezze intermedie. */
+@media (min-width:540px) and (max-width:700px) and (max-height:500px), (pointer:coarse) and (min-width:540px) and (max-height:500px) {
+  #viewer { --mobile-view-height:44px; }
+  #viewer .barcode-stops { grid-template-columns:repeat(7,minmax(0,1fr)); }
+  #viewer #face-selector .barcode-stops { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
+/* Il livello SVG traccia le relazioni sotto i testi senza bloccare il puntatore. */
+.cut-connections {
+  display:none;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:#00ff00;
+  stroke-opacity:.2;
+  stroke-width:.5;
+}
+/* In Cut distinguiamo i collegamenti selezionati dal resto della rete. */
+#viewer[data-view="section"]:not(.is-forming) .cut-connections { display:block; }
+.cut-connections .selected-connections { stroke-opacity:1; stroke-width:.85; }
+#viewer[data-view="section"]:not(.is-forming) .plane-keywords span {
+  pointer-events:auto;
+  cursor:pointer;
+  background:#050505;
+}
+#viewer[data-view="section"]:not(.is-forming) .plane-keywords .selected-term { background:#00ff00; }
+
+
+#viewer[data-view="library"] { background:#000; }
+#viewer[data-view="library"] #field { visibility:hidden; }
+
+/* La copertura oscurante nasconde il cambio di stanza. */
+.room-blackout {
+  position:fixed;
+  inset:0;
+  z-index:100;
+  background:#000;
+}
+
+/* Le finestre dei contenuti si sovrappongono alla scena durante l’esplorazione. */
+#explore-windows { position:absolute; inset:0; z-index:6; pointer-events:none; }
+.layer-window {
+  position:absolute;
+  display:flex;
+  flex-direction:column;
+  width:min(55vw, 660px);
+  height:min(62dvh, 510px);
+  min-width:min(240px, 90vw);
+  min-height:140px;
+  max-width:100%;
+  max-height:100%;
+  overflow:hidden;
+  resize:none;
+  pointer-events:auto;
+  border:0;
+  box-shadow:0 0 0 .5px #ffa3ff;
+  background:#080808;
+  color:#fff;
+}
+/* La testata raccoglie i controlli della finestra e la zona di trascinamento. */
+.layer-window header {
+  display:flex;
+  flex:none;
+  align-items:center;
+  justify-content:space-between;
+  padding:.25rem .65rem;
+  cursor:grab;
+  touch-action:none;
+  user-select:none;
+}
+.layer-window h2 { margin:0; color:#00ff00; font:300 14px Roboto,sans-serif; text-transform:uppercase; }
+.layer-window-content { padding:.8rem; overflow:auto; font:400 14px/1.45 Roboto,sans-serif; }
+.layer-window-content canvas { display:block; width:100%; height:auto; }
+.layer-window-content a { color:#ffa3ff; }
+
+.layer-window-embed { flex:1; min-height:0; padding:0; overflow:hidden; }
+.layer-window-embed iframe { display:block; width:100%; height:100%; border:0; background:#000; }
+@media (min-width:720px) {
+  .layer-window[data-visualization] { width:min(33vw, 650px); height:47dvh; }
+  .layer-window[data-visualization="chart"] { width:min(63vw, 1060px); height:36dvh; }
+}
+
+.layer-window header button { border-color:transparent; font-family:Roboto,sans-serif; }
+
+/* Le aree lungo il bordo permettono di ridimensionare la finestra. */
+.layer-window-edge { position:absolute; z-index:2; touch-action:none; }
+.layer-window-edge:is(.edge-left,.edge-right) { inset-block:7px; width:7px; cursor:ew-resize; }
+.layer-window-edge:is(.edge-top,.edge-bottom) { inset-inline:0; height:7px; cursor:ns-resize; }
+.layer-window-edge.edge-left { left:0; }
+.layer-window-edge.edge-right { right:0; }
+.layer-window-edge.edge-top { top:0; }
+.layer-window-edge.edge-bottom { bottom:0; }
+#viewer.moving-layer-window .layer-window iframe { pointer-events:none; }
+
+.layer-window-actions { display:flex; flex:none; gap:3px; }
+.layer-window-actions button { min-width:28px; padding-inline:4px; }
+.layer-window.is-maximized {
+  inset:12px clamp(12px, 15vw, 160px) !important;
+  width:auto !important;
+  height:auto !important;
+}
+.layer-window.is-maximized .layer-window-edge { display:none; }
+.layer-window.is-maximized header { cursor:default; }
