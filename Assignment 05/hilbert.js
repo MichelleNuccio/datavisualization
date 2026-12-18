@@ -1,12 +1,12 @@
-// 1. Find the page elements
+// 1. Recuperiamo gli elementi tramite id. Il contesto 2D fornisce i comandi per disegnare sul canvas.
 const canvas = document.getElementById("hilbert-map");
 const context = canvas.getContext("2d");
 const mapStatus = document.getElementById("map-status");
 const cellDetails = document.getElementById("cell-details");
 const registryFilter = document.getElementById("registry-filter");
 
-// 2. Locate the datasets relative to hilbert.html
-const dataFolder = "./Assignment%2005/data/";
+// 2. Questi percorsi della versione statica restano inutilizzati. Qui loadData legge embeddedCounts.
+const dataFolder = "./data/";
 
 const files = [
   "delegated-afrinic-latest",
@@ -16,7 +16,7 @@ const files = [
   "delegated-ripencc-latest"
 ];
 
-// 3. Define the registry colors and readable names
+// 3. La stessa chiave serve a trovare sia il colore del quadrato sia il nome da mostrare nei dettagli.
 const colors = {
   afrinic: "#ffff00",
   apnic: "#0000ff",
@@ -33,7 +33,7 @@ const registryNames = {
   ripencc: "RIPE NCC"
 };
 
-// 4. Define the logical grid and drawing resolution
+// 4. Le 256 × 256 celle coprono tutti i blocchi /16. Con 4 pixel per lato otteniamo un canvas di 1024 × 1024.
 const size = 256;
 const cellPixels = 4;
 const addressesPerCell = 65536;
@@ -41,7 +41,7 @@ const addressesPerCell = 65536;
 canvas.width = size * cellPixels;
 canvas.height = size * cellPixels;
 
-// 5. Prepare shared data and formatting
+// 5. records contiene gli intervalli, cells i conteggi aggregati. ready blocca le interazioni durante la preparazione.
 const registries = Object.keys(colors);
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -50,7 +50,7 @@ let cells = [];
 let cellAtPosition = [];
 let ready = false;
 
-// 6. Update the interface text to describe the filter accurately
+// 6. Aggiorniamo le istruzioni perché il filtro mostra anche i registri minoritari in una cella.
 document.querySelector('label[for="registry-filter"]').textContent =
   "Filter by registry";
 
@@ -64,11 +64,11 @@ mapDescription.textContent =
   "registry, which may occupy only part of a cell. " +
   "Black cells are not necessarily unused space.";
 
-// 7. Convert an IPv4 address into a number
+// 7. Trattiamo i quattro numeri come cifre in base 256. Per esempio 0.0.1.2 vale 256 + 2 = 258. Questo passaggio serve solo nella versione statica.
 function ipToNumber(ip) {
   const parts = ip.split(".").map(Number);
 
-  // Validate the four address octets
+  // Ogni parte, detta ottetto, deve essere un intero da 0 a 255. Un errore interrompe il caricamento.
   if (
     parts.length !== 4 ||
     parts.some(part =>
@@ -86,7 +86,7 @@ function ipToNumber(ip) {
   );
 }
 
-// 8. Convert a number into a readable IPv4 address
+// 8. Ricaviamo i quattro ottetti con divisioni e resti e li uniamo con i punti per mostrarli a schermo.
 function numberToIp(number) {
   return [
     Math.floor(number / 256 ** 3),
@@ -96,7 +96,7 @@ function numberToIp(number) {
   ].join(".");
 }
 
-// 9. Read allocated or assigned IPv4 records from a file
+// 9. Leggiamo una riga alla volta. Il separatore | divide campi come registro, tipo, indirizzo iniziale e quantità. Questo passaggio serve solo nella versione statica.
 function parseFile(text) {
   const parsedRecords = [];
   const lines = text.split(/\r?\n/);
@@ -104,14 +104,14 @@ function parseFile(text) {
   for (const rawLine of lines) {
     const line = rawLine.trim();
 
-    // Skip empty lines and comments
+    // Con continue passiamo alla prossima riga se questa è vuota o contiene un commento.
     if (line === "" || line.startsWith("#")) {
       continue;
     }
 
     const fields = line.split("|");
 
-    // Skip headers, summaries, IPv6 records, and ASN records
+    // Scartiamo intestazioni, riepiloghi e risorse diverse da IPv4.
     if (
       fields.length < 7 ||
       fields[2] !== "ipv4" ||
@@ -120,7 +120,7 @@ function parseFile(text) {
       continue;
     }
 
-    // Exclude reserved records
+    // Teniamo solo gli stati allocated e assigned, escludendo anche gli indirizzi riservati.
     const status = fields[6];
 
     if (status !== "allocated" && status !== "assigned") {
@@ -131,7 +131,7 @@ function parseFile(text) {
     const start = ipToNumber(fields[3]);
     const count = Number(fields[4]);
 
-    // Validate the registry, block size, and address boundaries
+    // Verifichiamo il registro, la quantità e i limiti IPv4. L’ultimo indirizzo è incluso, quindi sottraiamo uno.
     if (
       !registries.includes(registry) ||
       !Number.isInteger(count) ||
@@ -141,7 +141,7 @@ function parseFile(text) {
       throw new Error(`Invalid IPv4 record: ${line}`);
     }
 
-    // Store each record with readable property names
+    // Salviamo i valori in un oggetto per poter usare i nomi dei campi al posto delle posizioni nella riga.
     parsedRecords.push({
       registry: registry,
       country: fields[1],
@@ -156,7 +156,7 @@ function parseFile(text) {
   return parsedRecords;
 }
 
-// 10. Prevent the same address from being counted more than once
+// 10. Ordinando per inizio basta confrontare intervalli consecutivi per rilevare un doppio conteggio. Questo passaggio serve solo nella versione statica.
 function checkOverlaps() {
   const sortedRecords = [...records].sort(
     (a, b) => a.start - b.start
@@ -175,18 +175,18 @@ function checkOverlaps() {
   }
 }
 
-// 11. Convert an address-space index into Hilbert coordinates
+// 11. La curva di Hilbert trasforma un indice in coordinate (x, y). Due indici consecutivi condividono un lato.
 function hilbertPosition(index) {
   let x = 0;
   let y = 0;
   let remaining = index;
 
-  // Build the position through increasingly large squares
+  // A ogni passo raddoppiamo il lato. Due bit scelgono uno dei quattro quadranti. ^ è XOR e vale 1 se i bit sono diversi.
   for (let scale = 1; scale < size; scale *= 2) {
     const rx = Math.floor(remaining / 2) % 2;
     const ry = (remaining % 2) ^ rx;
 
-    // Rotate or reflect the square to connect the curve
+    // Riflettiamo le coordinate quando necessario e scambiamo x e y per collegare i tratti della curva.
     if (ry === 0) {
       if (rx === 1) {
         x = scale - 1 - x;
@@ -198,7 +198,7 @@ function hilbertPosition(index) {
       y = previousX;
     }
 
-    // Move into the appropriate quadrant
+    // Trasliamo il punto nel quadrante scelto. Dividere per 4 e arrotondare in basso elimina i due bit già usati.
     x += scale * rx;
     y += scale * ry;
     remaining = Math.floor(remaining / 4);
@@ -207,12 +207,12 @@ function hilbertPosition(index) {
   return { x, y };
 }
 
-// 12. Create cells and aggregate the address counts
+// 12. Prepariamo la griglia e sommiamo gli indirizzi di ciascun registro separatamente.
 function buildCells() {
   cells = [];
   cellAtPosition = new Array(size * size);
 
-  // Create one cell for each /16 block
+  // Un /16 fissa i primi 16 bit. Per esempio 1.2.0.0 fino a 1.2.255.255 occupa la cella di indice 1 × 256 + 2 = 258.
   for (let index = 0; index < size * size; index++) {
     const position = hilbertPosition(index);
     const counts = {};
@@ -230,11 +230,11 @@ function buildCells() {
       dominantRegistry: null
     });
 
-    // Link screen positions to address-space indices
+    // La tabella inversa permette di risalire dalla posizione sullo schermo all’indice lungo la curva.
     cellAtPosition[position.y * size + position.x] = index;
   }
 
-  // Split each record across the cells it intersects
+  // Dividendo gli estremi per 65.536 e prendendo la parte intera troviamo la prima e l’ultima cella coinvolte.
   for (const record of records) {
     const firstCell = Math.floor(record.start / addressesPerCell);
     const lastCell = Math.floor(record.end / addressesPerCell);
@@ -243,7 +243,7 @@ function buildCells() {
       const cellStart = index * addressesPerCell;
       const cellEnd = cellStart + addressesPerCell - 1;
 
-      // Count only the addresses inside the current cell
+      // L’intersezione comincia all’inizio più alto e termina alla fine più bassa. Da 8 a 10 contiamo 3 indirizzi, quindi +1.
       const overlapStart = Math.max(record.start, cellStart);
       const overlapEnd = Math.min(record.end, cellEnd);
       const count = overlapEnd - overlapStart + 1;
@@ -253,8 +253,8 @@ function buildCells() {
     }
   }
 
-  // Find the dominant registry for the unfiltered view
-  // Ties follow the registry order used in the legend
+  // Per scegliere il colore della vista completa cerchiamo il conteggio più alto.
+  // Il confronto stretto > mantiene il primo registro in legenda in caso di parità.
   for (const cell of cells) {
     let largestCount = 0;
 
@@ -267,7 +267,7 @@ function buildCells() {
   }
 }
 
-// 13. Check whether a cell belongs in the current view
+// 13. Con un filtro basta che il registro abbia almeno un indirizzo nella cella, anche se un altro ne ha di più.
 function isCellVisible(cell) {
   const selectedRegistry = registryFilter.value;
 
@@ -278,11 +278,11 @@ function isCellVisible(cell) {
   return cell.counts[selectedRegistry] > 0;
 }
 
-// 14. Draw all registries or only the selected registry
+// 14. Ridisegniamo la mappa dai conteggi già calcolati ogni volta che cambia il filtro.
 function drawMap() {
   const selectedRegistry = registryFilter.value;
 
-  // Paint the complete drawing surface black
+  // Ripartiamo dal nero per cancellare i colori della vista precedente.
   context.globalAlpha = 1;
   context.fillStyle = "#000000";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -290,21 +290,21 @@ function drawMap() {
   let visibleCount = 0;
 
   for (const cell of cells) {
-    // Leave excluded cells black
+    // Saltiamo le celle escluse dal filtro o prive di indirizzi validi.
     if (!isCellVisible(cell)) {
       continue;
     }
 
     visibleCount += 1;
 
-    // Use the selected registry's color in the filtered view
+    // Nella vista completa usiamo il registro dominante. Con il filtro usiamo il colore del registro scelto.
     const registry = selectedRegistry === "all"
       ? cell.dominantRegistry
       : selectedRegistry;
 
     context.fillStyle = colors[registry];
 
-    // Fill each cell while leaving thin black borders
+    // Moltiplichiamo le coordinate per i pixel di ogni cella e lasciamo uno spazio nero tra quadrati vicini.
     context.fillRect(
       cell.x * cellPixels + 0.5,
       cell.y * cellPixels + 0.5,
@@ -313,7 +313,7 @@ function drawMap() {
     );
   }
 
-  // Describe what the current view shows
+  // Aggiorniamo il riepilogo per indicare quante celle soddisfano la selezione.
   if (selectedRegistry === "all") {
     mapStatus.textContent =
       `${numberFormat.format(records.length)} IPv4 records mapped. ` +
@@ -325,7 +325,7 @@ function drawMap() {
   }
 }
 
-// 15. Show the inspected cell's range and address counts
+// 15. Dall’indice ricostruiamo il primo e l’ultimo indirizzo del blocco da mostrare nel pannello.
 function showCellDetails(cell) {
   const selectedRegistry = registryFilter.value;
   const start = cell.index * addressesPerCell;
@@ -337,7 +337,7 @@ function showCellDetails(cell) {
     `To: ${numberToIp(end)}`
   ];
 
-  // Show the selected registry's exact contribution
+  // Con il filtro attivo isoliamo la quota del registro selezionato.
   if (selectedRegistry !== "all") {
     const count = cell.counts[selectedRegistry];
     const percentage = count / addressesPerCell * 100;
@@ -350,7 +350,7 @@ function showCellDetails(cell) {
     );
   }
 
-  // Show total coverage across all registries
+  // Sommiamo i contributi di tutti i registri per descrivere la copertura complessiva.
   const coverage = cell.total / addressesPerCell * 100;
 
   lines.push(
@@ -361,7 +361,7 @@ function showCellDetails(cell) {
     "Addresses by registry:"
   );
 
-  // Preserve all contributions so mixed cells remain understandable
+  // Elenchiamo anche gli altri contributi perché un solo colore può rappresentare una cella condivisa.
   for (const registry of registries) {
     lines.push(
       `${registryNames[registry]}: ` +
@@ -369,7 +369,7 @@ function showCellDetails(cell) {
     );
   }
 
-  // Identify the numerical sequence endpoints
+  // Segnaliamo la prima e l’ultima cella per orientarsi lungo la curva.
   if (cell.index === 0) {
     lines.push("", "Start of the IPv4 address sequence.");
   }
@@ -381,14 +381,14 @@ function showCellDetails(cell) {
   cellDetails.textContent = lines.join("\n");
 }
 
-// 16. Find the cell under the pointer
+// 16. Dal puntatore risaliamo alla cella anche se il CSS ha ridimensionato la mappa.
 function inspectCell(event) {
   if (!ready) return;
 
   const bounds = canvas.getBoundingClientRect();
   const style = getComputedStyle(canvas);
 
-  // Remove the canvas borders from the displayed dimensions
+  // Sottraiamo i bordi per misurare solo la superficie disegnabile.
   const leftBorder = parseFloat(style.borderLeftWidth) || 0;
   const rightBorder = parseFloat(style.borderRightWidth) || 0;
   const topBorder = parseFloat(style.borderTopWidth) || 0;
@@ -399,7 +399,7 @@ function inspectCell(event) {
 
   if (displayWidth <= 0 || displayHeight <= 0) return;
 
-  // Convert pointer coordinates into logical grid coordinates
+  // Dividiamo per la dimensione visibile e moltiplichiamo per 256. A metà larghezza siamo nella colonna 128.
   const localX = event.clientX - bounds.left - leftBorder;
   const localY = event.clientY - bounds.top - topBorder;
 
@@ -413,7 +413,7 @@ function inspectCell(event) {
   const index = cellAtPosition[y * size + x];
   const cell = cells[index];
 
-  // Do not show registry details for hidden cells
+  // Se la cella è nascosta dal filtro evitiamo di mostrare conteggi fuori selezione.
   if (!isCellVisible(cell)) {
     cellDetails.textContent = registryFilter.value === "all"
       ? "No allocated or assigned records in this cell."
@@ -425,11 +425,11 @@ function inspectCell(event) {
   showCellDetails(cell);
 }
 
-// 17. Support hovering and tapping
+// 17. Movimento del puntatore e tocco richiamano la stessa funzione di ispezione.
 canvas.addEventListener("pointermove", inspectCell);
 canvas.addEventListener("click", inspectCell);
 
-// 18. Redraw and reset the details when the filter changes
+// 18. Al cambio di registro ridisegniamo e cancelliamo i dettagli della selezione precedente.
 registryFilter.addEventListener("change", () => {
   if (!ready) return;
 
@@ -439,7 +439,7 @@ registryFilter.addEventListener("change", () => {
     "Hover over or tap a colored cell to inspect it.";
 });
 
-// 19. Load and validate the datasets before drawing
+// 19. Leggiamo i conteggi già aggregati inclusi nella pagina.
 async function loadData() {
   records = [];
   ready = false;
@@ -447,7 +447,7 @@ async function loadData() {
   mapStatus.textContent = "Loading IPv4 records…";
 
   try {
-    // Load one dataset at a time from Assignment 05/data
+    // await attende ogni risposta prima di passare al file successivo. Usiamo un server locale per le richieste fetch.
     for (const file of files) {
       const response = await fetch(`${dataFolder}${file}`);
 
@@ -463,17 +463,17 @@ async function loadData() {
       }
     }
 
-    // Stop if no qualifying records were found
+    // Se nessuna riga supera i controlli segnaliamo il problema invece di mostrare una mappa vuota.
     if (records.length === 0) {
       throw new Error("No allocated or assigned IPv4 records found");
     }
 
-    // Prevent double counting before aggregating the records
+    // Controlliamo gli intervalli prima di sommarli, poi disegniamo una sola volta.
     checkOverlaps();
     buildCells();
     drawMap();
 
-    // Enable interaction after the map is ready
+    // Ora tutti i dati sono disponibili e possiamo attivare il menu.
     ready = true;
     registryFilter.disabled = false;
 
@@ -481,7 +481,7 @@ async function loadData() {
       "Hover over or tap a colored cell to inspect it.";
 
   } catch (error) {
-    // Clear the full canvas if loading or validation fails
+    // In caso di errore puliamo la mappa e mostriamo il motivo nel pannello e nella console.
     context.clearRect(0, 0, canvas.width, canvas.height);
     ready = false;
     registryFilter.disabled = true;
@@ -493,5 +493,5 @@ async function loadData() {
   }
 }
 
-// 20. Start the visualization
+// 20. Qui parte il programma. Per seguire il flusso di esecuzione torna a loadData nel blocco 19.
 loadData();

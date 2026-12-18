@@ -1,0 +1,55 @@
+<div id="unfolding-map">
+  <h2>Unfolding dependencies</h2>
+  <div class="um-controls">
+    <div><label class="form-label" for="um-open">Unfold sheet · <span id="um-value">100%</span></label><input class="form-range" id="um-open" type="range" min="0" max="100" value="100"></div>
+    <div><label class="form-label" for="um-word">Trace a term</label><select class="form-select" id="um-word"><option>ACCESS</option><option>CONTROL</option><option>DATA</option></select></div>
+  </div>
+  <canvas role="img" aria-label="Conceptual perforated sheet with nine layers, transforming between a folded vortex and an open radial map."></canvas>
+  <div id="um-detail" aria-live="polite"></div>
+  <div class="text-small">Illustrative terms and links · Schematic folds · Holes encode ASCII, not semantic distance</div>
+</div>
+<style>
+#unfolding-map{color:var(--foreground);display:grid;gap:calc(var(--font-size-base)*.75)}
+#unfolding-map .um-controls{display:flex;flex-wrap:wrap;gap:calc(var(--font-size-base)*1.5);align-items:end}
+#unfolding-map .um-controls>div:first-child{flex:1;min-width:160px}
+#unfolding-map canvas{display:block;width:100%;height:440px}
+@media(max-width:450px){#unfolding-map canvas{height:350px}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('unfolding-map'),canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d'),slider=root.querySelector('#um-open'),word=root.querySelector('#um-word'),value=root.querySelector('#um-value'),detail=root.querySelector('#um-detail');
+const layers=['Infrastructure','Satellites','Protocols','Connectivity','Personal data','Humans / bots','Advertising','Language','Web remnants'];
+const examples={ACCESS:{layers:[3,4,7],detail:'ACCESS: network connection → permission to personal data → access to language and content'},CONTROL:{layers:[0,2,4,6],detail:'CONTROL: infrastructure ownership → protocols → consent → advertising'},DATA:{layers:[0,4,5,8],detail:'DATA: physical transport → personal traces → automated traffic → surviving content'}};
+const saved=window.openai?.widgetState?.modelContent;
+if(saved){if(Number.isFinite(saved.open))slider.value=saved.open;if(examples[saved.term])word.value=saved.term;}
+function draw(){
+const box=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=box.width,h=box.height;
+canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+const css=getComputedStyle(root),color=n=>css.getPropertyValue(n).trim(),fg=color('--foreground')||'#444',bg=color('--background')||'#eee',line=color('--border')||fg,accent=color('--viz-series-1')||color('--blue')||fg;
+const open=Number(slider.value)/100,cx=w/2,cy=h/2,R=Math.min(w*.44,h*.44),inner=R*.13,band=(R-inner)/9;
+const pt=(r,a)=>{let fold=(1-open);return[cx+r*(1-.34*fold)*Math.cos(a+fold*(R-r)/R*2.5),cy+r*(1-.47*fold)*Math.sin(a+fold*(R-r)/R*2.5)-fold*r*.1*Math.sin(a*16)];};
+function path(points,stroke,fill){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
+for(let j=0;j<16;j++){const a=j*Math.PI/8;path([pt(inner,a),pt(R,a),pt(R,a+Math.PI/8),pt(inner,a+Math.PI/8)],line,j%2?bg:null);}
+for(let i=0;i<=9;i++){let r=inner+i*band;path(Array.from({length:128},(_,j)=>pt(r,j*Math.PI/64)),line,null);}
+const binary=Array.from(word.value).map(c=>c.charCodeAt(0).toString(2).padStart(8,'0')).join('');
+const active=examples[word.value].layers;
+for(let layer=0;layer<9;layer++){
+const r=inner+(8-layer+.5)*band;
+for(let k=0;k<binary.length;k++){
+const a=-Math.PI/2+(Math.floor(k/8)+.5)*.19,rr=r+(k%8-3.5)*band*.085,p=pt(rr,a);
+ctx.beginPath();ctx.arc(...p,Math.max(.7,R*.006),0,Math.PI*2);ctx.fillStyle=active.includes(layer)?accent:fg;ctx.globalAlpha=binary[k]==='1'?(active.includes(layer)?1:.32):.06;ctx.fill();
+}ctx.globalAlpha=1;
+if(open>.55){const p=pt(r,Math.PI*.87);ctx.fillStyle=fg;ctx.font='400 '+Math.max(11,parseFloat(css.fontSize))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(layer+1),...p);}
+}
+ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();active.forEach((l,i)=>{let p=pt(inner+(8-l+.5)*band,.25+l*.14);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
+active.forEach(l=>{let p=pt(inner+(8-l+.5)*band,.25+l*.14);ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();});
+ctx.textAlign='center';ctx.fillStyle=fg;ctx.font='400 '+Math.max(11,parseFloat(css.fontSize))+'px sans-serif';ctx.fillText(open<.5?'Folded / partially concealed':'Open / readable',cx,h-12);
+value.textContent=slider.value+'%';detail.textContent=examples[word.value].detail;
+}
+const legend=document.createElement('div');legend.className='text-small';legend.style.display='flex';legend.style.flexWrap='wrap';legend.style.gap='4px 14px';layers.forEach((l,i)=>{const s=document.createElement('span');s.textContent=(i+1)+' '+l;legend.append(s);});canvas.after(legend);
+function change(){draw();window.openai?.setWidgetState({modelContent:{open:Number(slider.value),term:word.value},privateContent:null})?.catch(()=>{});}
+slider.addEventListener('input',change);word.addEventListener('change',change);new ResizeObserver(draw).observe(canvas);
+window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState?.modelContent;if(s){if(Number.isFinite(s.open))slider.value=s.open;if(examples[s.term])word.value=s.term;draw();}});
+draw();
+})();
+</script>

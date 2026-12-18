@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Set character encoding and responsive scaling -->
+  <!-- UTF-8 gestisce i caratteri speciali. Il viewport adatta la pagina alla larghezza del dispositivo. -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mapping IPv4 allocations</title>
 
-  <!-- Load Roboto Mono -->
+  <!-- Preconnect anticipa la connessione a Google Fonts. Il foglio di stile richiede due pesi di Roboto Mono. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -14,7 +14,7 @@
     rel="stylesheet"
   >
 
-  <!-- Load the stylesheet and visualization code -->
+  <!-- Questa pagina incorpora sia lo stile sia lo script. Il codice JavaScript si trova dopo la mappa. -->
   <link rel="stylesheet" href="./hilbert.css">
   <script src="./hilbert.js" defer></script>
 </head>
@@ -22,7 +22,7 @@
 <body>
   <main class="atlas">
 
-    <!-- Display the complete square map -->
+    <!-- Il canvas è la superficie di disegno. JavaScript usa il suo id per disegnare la griglia, aria-describedby rimanda alla guida. -->
     <section class="map-area" aria-label="IPv4 address space">
       <canvas
         id="hilbert-map"
@@ -35,10 +35,10 @@
       </canvas>
     </section>
 
-    <!-- Keep information and controls beside the map -->
+    <!-- La barra laterale raccoglie i comandi e i risultati senza coprire la mappa. -->
     <aside class="sidebar">
 
-      <!-- Introduce the exploration question -->
+      <!-- La domanda iniziale indica cosa confrontare tra i cinque registri regionali. -->
       <header>
         <h1>Mapping IPv4 allocations</h1>
         <p>
@@ -47,7 +47,7 @@
         </p>
       </header>
 
-      <!-- Highlight cells containing the selected registry -->
+      <!-- Ogni value corrisponde a una chiave JavaScript. Il menu resta disabilitato finché i dati sono pronti. -->
       <section class="controls" aria-label="Map controls">
         <label for="registry-filter">Highlight a registry</label>
 
@@ -61,7 +61,7 @@
         </select>
       </section>
 
-      <!-- Match registry names to the map colors -->
+      <!-- Ogni span riceve il colore dalla classe CSS. Il nome accanto rende leggibile la legenda anche senza colore. -->
       <section class="legend" aria-labelledby="legend-title">
         <h2 id="legend-title">Registry colors</h2>
 
@@ -93,13 +93,13 @@
         </ul>
       </section>
 
-      <!-- Show the inspected cell's address range and counts -->
+      <!-- JavaScript sostituisce il testo iniziale con l’intervallo IP e i conteggi della cella indicata. -->
       <section class="details" aria-labelledby="details-title">
         <h2 id="details-title">Cell details</h2>
         <p id="cell-details">Hover over or tap a cell to inspect it.</p>
       </section>
 
-      <!-- Explain the layout and aggregation -->
+      <!-- La guida spiega cosa rappresentano posizione e colore. Lo script la aggiorna per descrivere anche il filtro. -->
       <section aria-labelledby="reading-title">
         <h2 id="reading-title">How to read</h2>
         <p id="map-description">
@@ -111,10 +111,10 @@
         </p>
       </section>
 
-      <!-- Report loading progress or errors -->
+      <!-- Il ruolo status permette ai lettori di schermo di annunciare gli aggiornamenti della mappa. -->
       <p id="map-status" role="status">Loading map…</p>
 
-      <!-- Cite the datasets and explain their scope -->
+      <!-- I link portano ai dati aggiornati. Le date indicano invece le copie usate per questa visualizzazione. -->
       <footer>
         <p>
           Sources:

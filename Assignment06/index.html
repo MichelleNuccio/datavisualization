@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore nine layers of internet dependencies through an interactive map of punched tapes.">
+  <title>e-ntanglement</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="eyebrow"><span>A THEORETICAL MACHINE</span><span>SEMANTIC FIELD / 09 LAYERS</span></div>
+    <div class="heading"><h1>e-ntanglement<span class="title-dot">.</span></h1><button class="text-button" id="about-button" aria-expanded="false" aria-controls="about">ABOUT / MAP <span aria-hidden="true">↗</span></button></div>
+    <div class="intro"><p>Who owns the words<br>you are moving through?</p><p class="instruction">SELECT A TERM · TRACE ITS DEPENDENCIES</p></div>
+    <section id="about" hidden><p>A map of the dependencies that shape the internet, from planetary infrastructure to the traces left behind. Control is the lens; scale is the narrative.</p><p>Each tape represents one layer. Each column of eight bit positions encodes one character: a filled hole is 1, an empty position is 0. Read characters from left to right, and bits from top to bottom, most significant first.</p><p>Keywords and semantic relationships are an illustrative starting point, curated for this prototype rather than calculated from a research corpus.</p></section>
+  </header>
+  <main>
+    <div class="map" id="map" aria-label="Nine layers of internet dependencies"><div id="tapes"></div><svg id="connections" aria-hidden="true"></svg></div>
+    <section class="readout" aria-label="Selected term">
+      <div class="selection"><span class="small-label">TRACING</span><strong id="selected-term">ACCESS</strong><span id="match-count"></span><button id="clear-selection" class="text-button">Clear ×</button></div>
+      <p id="selection-description" aria-live="polite"></p>
+      <details id="decoder"><summary>READ THE CODE <span aria-hidden="true">↗</span></summary><div id="binary-detail"></div></details>
+    </section>
+  </main>
+  <footer><span>CONNECTION BECOMES DEPENDENCY.</span><span>Illustrative terms & curated links <span class="footer-dot">●</span> Research in progress</span></footer>
+  <noscript>This interactive map requires JavaScript to display its nine layers.</noscript>
+</body>
+</html>

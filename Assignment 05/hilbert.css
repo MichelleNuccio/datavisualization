@@ -1,9 +1,9 @@
-/* Include padding and borders in element dimensions */
+/* Con border-box, larghezza e altezza comprendono anche bordi e spazi interni. */
 * {
   box-sizing: border-box;
 }
 
-/* Prevent the page itself from scrolling */
+/* Blocchiamo lo scorrimento della pagina per mantenere la mappa in vista. */
 html,
 body {
   width: 100%;
@@ -12,7 +12,7 @@ body {
   overflow: hidden;
 }
 
-/* Apply the black background and compact typography */
+/* Impostiamo sfondo, colore e carattere di base per tutta la pagina. */
 body {
   background: #000000;
   color: #eeeeee;
@@ -21,7 +21,7 @@ body {
   line-height: 1.5;
 }
 
-/* Divide the viewport between the map and the sidebar */
+/* Grid riserva 300 px al pannello e assegna il resto alla mappa. 100dvh segue l’altezza visibile del browser. */
 .atlas {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -32,7 +32,7 @@ body {
   padding: 16px;
 }
 
-/* Measure the available area and center the square map */
+/* Flex centra la mappa sui due assi. container-type permette di misurare lo spazio disponibile. */
 .map-area {
   display: flex;
   align-items: center;
@@ -42,7 +42,7 @@ body {
   container-type: size;
 }
 
-/* Fit the entire diagram without stretching or cropping */
+/* cqw e cqh misurano larghezza e altezza del contenitore. Il lato minore determina entrambe le dimensioni del quadrato. */
 #hilbert-map {
   display: block;
   width: min(100cqw, 100cqh);
@@ -52,7 +52,7 @@ body {
   image-rendering: pixelated;
 }
 
-/* Allow only the sidebar to scroll when space is limited */
+/* Se il contenuto supera lo spazio disponibile, si può scorrere dentro il pannello. */
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -63,7 +63,7 @@ body {
   scrollbar-color: #444444 #000000;
 }
 
-/* Keep the title compact */
+/* Il titolo compatto lascia spazio ai comandi. */
 h1 {
   margin: 0 0 10px;
   font-size: 20px;
@@ -71,7 +71,7 @@ h1 {
   line-height: 1.25;
 }
 
-/* Distinguish section headings from explanatory text */
+/* I titoli di secondo livello separano visivamente le sezioni. */
 h2 {
   margin: 0 0 8px;
   color: #ffffff;
@@ -79,13 +79,13 @@ h2 {
   font-weight: 500;
 }
 
-/* Use muted text for descriptions */
+/* Un colore più tenue distingue le spiegazioni dai titoli. */
 p {
   margin: 0;
   color: #aaaaaa;
 }
 
-/* Stack the selector below its label */
+/* La griglia dispone etichetta e menu uno sotto l’altra. */
 .controls {
   display: grid;
   gap: 6px;
@@ -101,7 +101,7 @@ select {
   font: inherit;
 }
 
-/* Arrange the legend in two columns */
+/* Dividiamo la legenda in due colonne e affianchiamo ogni campione al suo nome. */
 .legend ul {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -117,7 +117,7 @@ select {
   gap: 7px;
 }
 
-/* Draw the legend color samples */
+/* La classe comune dà a tutti i campioni la stessa forma. */
 .swatch {
   width: 10px;
   height: 10px;
@@ -125,7 +125,7 @@ select {
   border: 1px solid #555555;
 }
 
-/* Preserve the selected registry palette */
+/* Le classi dei registri riprendono i colori definiti in JavaScript. Il nero indica assenza di dati validi nella vista completa. */
 .afrinic {
   background: #ffff00;
 }
@@ -150,27 +150,27 @@ select {
   background: #000000;
 }
 
-/* Separate the cell details from surrounding sections */
+/* Separiamo i dettagli che cambiano al passaggio del puntatore dalle istruzioni fisse. */
 .details {
   padding: 12px 0;
   border-top: 1px solid #333333;
   border-bottom: 1px solid #333333;
 }
 
-/* Preserve the line breaks inserted by JavaScript */
+/* Conserviamo gli a capo generati da JavaScript per leggere i conteggi su righe separate. */
 #cell-details {
   white-space: pre-line;
   overflow-wrap: anywhere;
   color: #dddddd;
 }
 
-/* Keep status messages visible */
+/* Diamo risalto al messaggio sullo stato della mappa. */
 #map-status {
   color: #dddddd;
   overflow-wrap: anywhere;
 }
 
-/* Push the source notes toward the bottom when space permits */
+/* Il margine automatico assorbe lo spazio libero sopra le fonti. */
 footer {
   margin-top: auto;
   font-size: 10px;
@@ -180,7 +180,7 @@ footer p + p {
   margin-top: 8px;
 }
 
-/* Style links and keyboard focus */
+/* Il contorno indica quale controllo è selezionato quando si naviga con la tastiera. */
 a {
   color: #cccccc;
   text-underline-offset: 3px;
@@ -192,7 +192,7 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
-/* Stack the map and sidebar on narrow screens */
+/* Fino a 700 px passiamo a una colonna con due righe di pari altezza e riduciamo gli spazi. */
 @media (max-width: 700px) {
   .atlas {
     grid-template-columns: 1fr;
