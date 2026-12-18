@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unfolding dependencies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf7;color:#232a32;font:15px/1.45 system-ui,sans-serif}
+main{width:min(94%,900px);margin:24px auto;display:grid;gap:14px}
+h2{font-size:clamp(22px,4vw,30px);letter-spacing:-.04em;margin:0}
+.um-controls{display:flex;flex-wrap:wrap;gap:12px 30px;align-items:end}
+label{display:grid;gap:6px;flex:1 1 270px;min-width:0;font-weight:600}
+input,select{width:100%;margin:0;height:36px;accent-color:#00ff00}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #cbd1d7;border-radius:6px;padding:4px 9px;cursor:pointer}
+canvas{display:block;width:100%;height:clamp(350px,min(62vh,96vw),640px)}
+#legend,#related{display:flex;gap:6px 16px;flex-wrap:wrap}
+#legend,footer{font-size:13px;color:#59636e}
+.active,button:hover,output{color:#174dc1}
+.active{font-weight:700}
+#um-detail{border-top:1px solid #d5dadf;padding-top:12px}
+#related{gap:6px;margin-top:8px;font-size:13px}
+footer{padding-bottom:12px}
+
+:root{color-scheme:dark;--green:#00ff00;--paper:#f6f5df}
+body{margin:0;background:#060606;color:var(--paper);font:500 12px/1.5 Menlo,monospace}
+#network{display:block;width:100%;height:100dvh}
+nav{position:fixed;top:50%;transform:translateY(-50%);z-index:2;display:grid;grid-auto-rows:clamp(34px,5.75vh,52px)}
+#views{left:2vw}#themes{right:2vw}
+nav:before{content:"";position:absolute;inset:0 auto 0 0;width:24px;background:repeating-linear-gradient(#fff 0 1px,transparent 1px 4px,#fff 4px 6px,transparent 6px 9px,#fff 9px 10px,transparent 10px 13px)}
+#themes:before{left:auto;right:0}
+button,select{background:#060606;color:inherit;border:0;border-radius:0;font:inherit}
+nav button{position:relative;background:transparent;padding:0 0 0 38px;text-align:left;font-size:11px;font-weight:bold}
+#themes button{text-align:right;padding:0 38px 0 0}
+button:hover,button[aria-pressed=true],.active,output{color:var(--green)}
+nav button[aria-pressed=true]:before{position:absolute;content:"";left:0;top:50%;transform:translateY(-50%);width:24px;height:22px;background:var(--green);box-shadow:0 0 0 2px #060606}
+#themes button[aria-pressed=true]:before{left:auto;right:0}
+button:focus-visible,select:focus-visible{outline:1px solid #ffa3ff}
+main{width:min(65%,820px);margin:18px auto}
+#unfolding-map canvas{height:min(55vh,60vw)}
+select,#related button{border:1px solid #634463}
+#legend,footer{color:#bbb}#um-detail{border-color:#634463}
+[hidden]{display:none!important}
+body:not(.radial) main{position:absolute;inset:0;pointer-events:none;margin:0;width:100%;display:block}
+body:not(.radial) #unfolding-map>*,body:not(.radial) .um-controls label:first-child{display:none}
+body:not(.radial).tracing #unfolding-map .um-controls,body:not(.radial).tracing #um-detail{display:block;position:absolute;left:50%;transform:translateX(-50%);pointer-events:auto;background:#060606ed;width:min(580px,60vw);padding:10px}
+.tracing .um-controls{top:0}
+.tracing #um-detail{bottom:0;max-height:24vh;overflow:auto}
+@media(max-width:850px){
+nav{position:absolute;display:flex;flex-wrap:wrap;justify-content:center;transform:none;gap:4px 12px;left:0!important;right:0!important;padding:8px}
+nav:before,nav button[aria-pressed=true]:before{display:none}
+nav button,#themes button{padding:4px 0}
+#views{top:0}#themes{top:auto;bottom:0}
+main{margin:55px auto 0;width:92%}
+.radial #themes{display:none}
+#unfolding-map canvas{height:80vw}
+.tracing .um-controls{top:44px}
+.tracing #um-detail{bottom:90px}
+body:not(.radial).tracing #unfolding-map .um-controls,body:not(.radial).tracing #um-detail{width:93%}
+}
+</style>
+<nav id="views" aria-label="View"></nav>
+<nav id="themes" aria-label="Filter by layer"></nav>
+<canvas id="network" aria-label="Interactive keyword map"></canvas>
+<main id="unfolding-map">
+<h2>Unfolding dependencies</h2>
+<div class="um-controls">
+<label><span>Unfold sheet · <output id="um-value">100%</output></span><input id="um-open" type="range" min="0" max="100" value="100"></label>
+<label>Trace a term<select id="um-word"></select></label>
+</div>
+<canvas role="img" aria-label="Perforated sheet unfolding into a radial map"></canvas>
+<div id="legend"></div>
+<section id="um-detail" aria-live="polite"><strong id="summary"></strong><div id="related"></div></section>
+<footer>Map.xlsx and Cut.xlsx · Rings run from the outside in. Green marks the term’s layer and directly related layers. Holes encode the selected text in UTF-8.</footer>
+</main>
+<script id="dataset" type="application/json">{"outlines": [[[-0.5499999970197678, -0.5499999970197678], [0.5499999970197678, -0.5499999970197678], [0.5499999970197678, 0.5499999970197678], [-0.5499999970197678, 0.5499999970197678]], [[-0.5327498912811279, -0.14274991117417812], [0.14274991117417812, -0.5327498912811279], [0.5327498912811279, 0.14274991117417812], [-0.14274991117417812, 0.5327498912811279]], [[-0.08418584242463112, -0.31418584287166595], [0.31418584287166595, -0.08418584242463112], [0.08418584242463112, 0.31418584287166595], [-0.31418584287166595, 0.08418584242463112]], [[-0.10999999940395355, -0.10999999940395355], [0.10999999940395355, -0.10999999940395355], [0.10999999940395355, 0.10999999940395355], [-0.10999999940395355, 0.10999999940395355]], [[-0.31418584287166595, -0.08418584242463112], [0.08418584242463112, -0.31418584287166595], [0.31418584287166595, 0.08418584242463112], [-0.08418584242463112, 0.31418584287166595]], [[-0.12810888700187206, -0.47810889780521393], [0.47810889780521393, -0.12810888700187206], [0.12810888700187206, 0.47810889780521393], [-0.47810889780521393, 0.12810888700187206]], [[-0.5499999970197678, -0.5499999970197678], [0.5499999970197678, -0.5499999970197678], [0.5499999970197678, 0.5499999970197678], [-0.5499999970197678, 0.5499999970197678]]], "layers": ["Ownership", "Accessibility", "Geopolitics", "Extraction", "Epistemology", "Authenticity", "Resistance"], "nodes": {"K001": [0, "Physical infrastructure"], "K002": [0, "Submarine cables"], "K003": [0, "Satellites"], "K004": [0, "Big Tech"], "K005": [0, "Privatization"], "K006": [0, "Cable Consortia"], "K007": [0, "Landing Point"], "K008": [0, "Ground stations"], "K009": [0, "Binary code"], "K010": [0, "Network operators"], "K011": [0, "Internet backbone"], "K012": [0, "Platform monopolies"], "K013": [0, "Corporate control"], "K014": [0, "Oligopoly"], "K015": [0, "Gatekeeping"], "K016": [0, "Power concentration"], "K017": [0, "Hyperscalers"], "K018": [0, "Communication sovereignty"], "K019": [0, "Datacenter"], "K020": [1, "Connectivity"], "K021": [1, "Internet availability"], "K022": [1, "State filtering"], "K023": [1, "Protocols"], "K024": [1, "IP allocation"], "K025": [1, "Regional inequality"], "K026": [1, "Geographic distribution"], "K027": [1, "Bandwidth"], "K028": [1, "Network coverage"], "K029": [1, "Affordability"], "K030": [1, "Geoblocking"], "K031": [1, "Internet shutdowns"], "K032": [1, "Digital borders"], "K033": [1, "Internet fragmentation"], "K034": [1, "Censorship"], "K035": [2, "Hybrid warfare"], "K036": [2, "Cyberattacks"], "K037": [2, "Critical infrastructure"], "K038": [2, "Cyber-physical systems"], "K039": [2, "Infrastructure disruption"], "K040": [2, "Service outages"], "K041": [2, "System failure"], "K042": [2, "Cascading effects"], "K043": [2, "Digital conflict"], "K044": [2, "Physical consequences"], "K045": [2, "Cyber operations"], "K046": [2, "Communication disruption"], "K047": [2, "Network dependency"], "K048": [2, "Strategic vulnerability"], "K049": [2, "Geopolitical power"], "K050": [2, "Operational technology"], "K051": [2, "Critical services"], "K052": [2, "Systemic interdependence"], "K053": [2, "Resilience"], "K054": [3, "Public sphere"], "K055": [3, "Democratic participation"], "K056": [3, "Platform-mediated participation"], "K057": [3, "Cost of participation"], "K058": [3, "Self-disclosure"], "K059": [3, "Digital identity"], "K060": [3, "Personal data"], "K061": [3, "Datafication"], "K062": [3, "Behavioral data"], "K063": [3, "Data extraction"], "K064": [3, "Data commodification"], "K065": [3, "Data economy"], "K066": [3, "Consent"], "K067": [3, "Surveillance"], "K068": [3, "Privacy"], "K069": [4, "Internet Archive"], "K070": [4, "Web archives"], "K071": [4, "Digital preservation"], "K072": [4, "Archival bias"], "K073": [4, "Language distribution"], "K074": [4, "Linguistic diversity"], "K075": [4, "Dominant languages"], "K076": [4, "Language barriers"], "K077": [4, "Web content"], "K078": [4, "Cultural representation"], "K079": [4, "Knowledge visibility"], "K080": [4, "Discoverability"], "K081": [4, "Digital memory"], "K082": [4, "Digital canon"], "K083": [5, "Human - bot interaction"], "K084": [5, "AI agents"], "K085": [5, "Algorithmic reflection"], "K086": [5, "Personalization"], "K087": [5, "Recommendation systems"], "K088": [5, "Algorithmic curation"], "K089": [5, "Engagement optimization"], "K090": [5, "Advertising machine"], "K091": [5, "Attention economy"], "K092": [5, "Consumer profiling"], "K093": [5, "Narcissism"], "K094": [5, "Self - image"], "K095": [5, "Feedback loops"], "K096": [5, "Synthetic interaction"], "K097": [5, "Frictionless answers"], "K098": [5, "Reduced tolerance for uncertainty"], "K099": [5, "Accelerated time"], "K100": [6, "Long tail"], "K101": [6, "Digital fragments"], "K102": [6, "Cultural residue"], "K103": [6, "Authenticity"], "K104": [6, "Persistence"], "K105": [6, "Non-optimized content"], "K106": [6, "Unmonetized content"], "K107": [6, "Personal websites"], "K108": [6, "Forgotten pages"], "K109": [6, "Digital memory"], "K110": [6, "Low visibility"], "K111": [6, "Marginal websites"], "K112": [6, "AI agents"], "K113": [6, "Existence"]}, "links": [["K002", "K006"], ["K002", "K007"], ["K003", "K008"], ["K004", "K017"], ["K005", "K004"], ["K009", "K011"], ["K011", "K010"], ["K013", "K016"], ["K014", "K012"], ["K015", "K010"], ["K015", "K004"], ["K015", "K012"], ["K020", "K001"], ["K020", "K011"], ["K021", "K010"], ["K022", "K015"], ["K022", "K034"], ["K023", "K020"], ["K023", "K024"], ["K024", "K019"], ["K024", "K011"], ["K024", "K026"], ["K024", "K025"], ["K026", "K007"], ["K026", "K008"], ["K027", "K011"], ["K027", "K002"], ["K027", "K020"], ["K028", "K003"], ["K028", "K026"], ["K028", "K021"], ["K029", "K020"], ["K029", "K025"], ["K030", "K032"], ["K031", "K010"], ["K031", "K021"], ["K031", "K022"], ["K032", "K033"], ["K035", "K043"], ["K035", "K045"], ["K043", "K049"], ["K045", "K036"], ["K036", "K037"], ["K036", "K039"], ["K037", "K038"], ["K038", "K050"], ["K037", "K051"], ["K039", "K041"], ["K041", "K040"], ["K040", "K046"], ["K041", "K042"], ["K042", "K044"], ["K047", "K052"], ["K047", "K048"], ["K052", "K042"], ["K053", "K048"], ["K053", "K042"], ["K020", "K047"], ["K020", "K052"], ["K021", "K040"], ["K021", "K041"], ["K022", "K049"], ["K022", "K043"], ["K023", "K045"], ["K023", "K038"], ["K025", "K037"], ["K025", "K049"], ["K026", "K037"], ["K026", "K044"], ["K027", "K046"], ["K027", "K040"], ["K028", "K037"], ["K028", "K047"], ["K030", "K049"], ["K030", "K043"], ["K031", "K040"], ["K031", "K046"], ["K031", "K039"], ["K031", "K049"], ["K032", "K049"], ["K032", "K043"], ["K033", "K043"], ["K034", "K049"], ["K034", "K043"], ["K001", "K037"], ["K002", "K037"], ["K002", "K047"], ["K002", "K039"], ["K002", "K040"], ["K002", "K048"], ["K002", "K053"], ["K007", "K048"], ["K007", "K040"], ["K003", "K045"], ["K003", "K046"], ["K011", "K047"], ["K011", "K046"], ["K010", "K040"], ["K019", "K047"], ["K019", "K052"], ["K017", "K047"], ["K017", "K040"], ["K004", "K049"], ["K018", "K049"], ["K016", "K048"], ["K054", "K055"], ["K054", "K056"], ["K055", "K056"], ["K056", "K057"], ["K056", "K058"], ["K057", "K060"], ["K057", "K065"], ["K058", "K060"], ["K058", "K066"], ["K058", "K068"], ["K060", "K059"], ["K060", "K061"], ["K059", "K061"], ["K061", "K062"], ["K062", "K067"], ["K067", "K063"], ["K063", "K064"], ["K063", "K065"], ["K064", "K065"], ["K066", "K063"], ["K066", "K068"], ["K068", "K067"], ["K054", "K046"], ["K055", "K046"], ["K056", "K047"], ["K056", "K040"], ["K058", "K067"], ["K059", "K036"], ["K060", "K036"], ["K060", "K045"], ["K068", "K036"], ["K020", "K054"], ["K021", "K056"], ["K022", "K055"], ["K022", "K067"], ["K025", "K055"], ["K026", "K056"], ["K027", "K056"], ["K028", "K054"], ["K029", "K057"], ["K030", "K056"], ["K031", "K054"], ["K031", "K055"], ["K032", "K056"], ["K033", "K054"], ["K034", "K055"], ["K054", "K001"], ["K054", "K011"], ["K056", "K004"], ["K056", "K012"], ["K056", "K015"], ["K058", "K004"], ["K059", "K013"], ["K060", "K019"], ["K060", "K017"], ["K062", "K004"], ["K063", "K004"], ["K063", "K013"], ["K065", "K017"], ["K066", "K015"], ["K067", "K013"], ["K068", "K013"], ["K069", "K019"], ["K070", "K019"], ["K071", "K019"], ["K071", "K053"], ["K072", "K015"], ["K073", "K025"], ["K073", "K026"], ["K077", "K065"], ["K077", "K056"], ["K078", "K054"], ["K078", "K055"], ["K079", "K022"], ["K079", "K034"], ["K079", "K015"], ["K080", "K021"], ["K080", "K030"], ["K080", "K012"], ["K082", "K013"], ["K082", "K016"], ["K083", "K084"], ["K083", "K096"], ["K083", "K097"], ["K084", "K096"], ["K085", "K086"], ["K085", "K094"], ["K085", "K095"], ["K086", "K087"], ["K086", "K092"], ["K087", "K088"], ["K087", "K089"], ["K088", "K089"], ["K089", "K091"], ["K091", "K090"], ["K090", "K092"], ["K092", "K095"], ["K095", "K087"], ["K093", "K094"], ["K097", "K098"], ["K098", "K099"], ["K083", "K056"], ["K083", "K054"], ["K084", "K019"], ["K084", "K017"], ["K084", "K056"], ["K085", "K062"], ["K085", "K059"], ["K086", "K062"], ["K087", "K062"], ["K087", "K092"], ["K087", "K015"], ["K087", "K080"], ["K088", "K077"], ["K088", "K080"], ["K088", "K079"], ["K088", "K013"], ["K089", "K063"], ["K089", "K065"], ["K090", "K064"], ["K090", "K065"], ["K090", "K004"], ["K090", "K012"], ["K092", "K060"], ["K092", "K067"], ["K092", "K068"], ["K093", "K058"], ["K094", "K059"], ["K094", "K060"], ["K095", "K062"], ["K095", "K061"], ["K096", "K056"], ["K097", "K079"], ["K097", "K080"], ["K098", "K080"], ["K100", "K107"], ["K100", "K108"], ["K100", "K111"], ["K100", "K110"], ["K100", "K106"], ["K100", "K105"], ["K101", "K108"], ["K101", "K109"], ["K101", "K102"], ["K101", "K113"], ["K102", "K109"], ["K103", "K107"], ["K103", "K105"], ["K103", "K113"], ["K104", "K108"], ["K104", "K109"], ["K104", "K107"], ["K104", "K113"], ["K105", "K110"], ["K105", "K106"], ["K106", "K111"], ["K107", "K108"], ["K107", "K109"], ["K110", "K111"], ["K112", "K100"], ["K112", "K111"], ["K100", "K012"], ["K100", "K015"], ["K105", "K088"], ["K105", "K089"], ["K106", "K064"], ["K106", "K065"], ["K106", "K090"], ["K107", "K069"], ["K107", "K070"], ["K108", "K070"], ["K108", "K071"], ["K109", "K069"], ["K109", "K071"], ["K102", "K082"], ["K110", "K080"], ["K110", "K015"], ["K111", "K080"], ["K104", "K053"], ["K103", "K083"], ["K103", "K084"]]}</script>
+<script>
+const $ = id => document.getElementById(id);
+const {layers,nodes,links} = JSON.parse($('dataset').textContent);
+const canvas = document.querySelector('main canvas'), ctx = canvas.getContext('2d');
+const slider = $('um-open'), word = $('um-word'), value = $('um-value');
+const neighbors = new Map(Object.keys(nodes).map(id => [id,new Set()]));
+for (const [a,b] of links) {
+  neighbors.get(a).add(b);
+  neighbors.get(b).add(a);
+}
+const legend = layers.map((theme,i) => {
+  const group = document.createElement('optgroup');
+  group.label = theme;
+  for (const [id,[layer,term]] of Object.entries(nodes)) {
+    if (layer === i) group.append(new Option(term,id));
+  }
+  word.append(group);
+  const label = document.createElement('span');
+  label.textContent = (i+1)+' '+theme;
+  $('legend').append(label);
+  return label;
+});
+let active, binary;
+function trace(){
+  const [layer,term] = nodes[word.value];
+  const ids = [...neighbors.get(word.value)].sort();
+  active = [...new Set([layer,...ids.map(id=>nodes[id][0])])].sort((a,b)=>a-b);
+  binary = Array.from(new TextEncoder().encode(term),byte=>byte.toString(2).padStart(8,'0')).join('');
+  legend.forEach((el,i)=>el.classList.toggle('active',active.includes(i)));
+  $('summary').textContent = term+' · '+layers[layer]+' · '+ids.length+' direct connections';
+  $('related').replaceChildren(...ids.map(id=>{
+    const button = document.createElement('button');
+    const [i,text] = nodes[id];
+    button.textContent = (i+1)+' · '+text;
+    button.title = layers[i];
+    button.onclick = ()=>{word.value=id;trace();word.focus({preventScroll:true});};
+    return button;
+  }));
+  draw();
+  if(document.body.classList.contains("tracing")) paint();
+}
+function draw(){
+value.textContent = slider.value + "%";
+const box=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=box.width,h=box.height;
+canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+const fg='#eeeedd',bg='#100b12',line='#865784',accent='#00ff00',count=layers.length;
+const open=Number(slider.value)/100,cx=w/2,cy=h/2,R=Math.min(w*.44,h*.44),inner=R*.13,band=(R-inner)/count;
+const pt=(r,a)=>{let fold=(1-open);return[cx+r*(1-.34*fold)*Math.cos(a+fold*(R-r)/R*2.5),cy+r*(1-.47*fold)*Math.sin(a+fold*(R-r)/R*2.5)-fold*r*.1*Math.sin(a*16)];};
+function path(points,stroke,fill){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}}
+for(let j=0;j<16;j++){const a=j*Math.PI/8;path([pt(inner,a),pt(R,a),pt(R,a+Math.PI/8),pt(inner,a+Math.PI/8)],line,j%2?bg:null);}
+for(let i=0;i<=count;i++){let r=inner+i*band;path(Array.from({length:128},(_,j)=>pt(r,j*Math.PI/64)),line,null);}
+for(let layer=0;layer<count;layer++){
+const r=inner+(count-1-layer+.5)*band;
+for(let k=0;k<binary.length;k++){
+const a=-Math.PI/2+(Math.floor(k/8)+.5)*Math.min(.19,5*8/binary.length),rr=r+(k%8-3.5)*band*.085,p=pt(rr,a);
+ctx.beginPath();ctx.arc(...p,Math.max(.7,R*.006),0,Math.PI*2);ctx.fillStyle=active.includes(layer)?accent:fg;ctx.globalAlpha=binary[k]==='1'?(active.includes(layer)?1:.32):.06;ctx.fill();
+}ctx.globalAlpha=1;
+if(open>.55){const p=pt(r,Math.PI*.87);ctx.fillStyle=fg;ctx.font='400 '+Math.max(11,13)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(layer+1),...p);}
+}
+ctx.strokeStyle=accent;ctx.lineWidth=1.5;ctx.beginPath();active.forEach((l,i)=>{let p=pt(inner+(count-1-l+.5)*band,.25+l*.14);i?ctx.lineTo(...p):ctx.moveTo(...p);});ctx.stroke();
+active.forEach(l=>{let p=pt(inner+(count-1-l+.5)*band,.25+l*.14);ctx.beginPath();ctx.arc(...p,4,0,Math.PI*2);ctx.fillStyle=accent;ctx.fill();});
+ctx.textAlign='center';ctx.fillStyle=fg;ctx.font='400 '+Math.max(11,13)+'px sans-serif';ctx.fillText(open<.5?'Folded / partially concealed':'Open / readable',cx,h-12);
+}
+slider.addEventListener('input',draw);
+word.addEventListener('change',trace);
+new ResizeObserver(draw).observe(canvas);
+trace();
+</script>
+
+<script>
+const net=$('network'), pen=net.getContext('2d');
+const {outlines}=JSON.parse($('dataset').textContent);
+const groups=layers.map((_,i)=>Object.keys(nodes).filter(id=>nodes[id][0]===i));
+const points=[];
+let view='Map',filter=-1,angle=-.445,targets=[],running=false;
+
+// Sample each plane in alternating triangles, following the original viewer.
+for(let j=0;j<Math.max(...groups.map(g=>g.length));j++){
+  groups.forEach((g,i)=>{
+    if(!g[j])return;
+    const seed=k=>{
+      const v=Math.sin(points.length*78.233+k*37.719)*43758.5453;
+      return v-Math.floor(v);
+    };
+    const r=Math.sqrt(seed(1)),t=seed(2);
+    const q=outlines[i],a=(2*j+4-i%4)%4;
+    const coords=[0,1].map(k=>q[a][k]*(1-r)+q[(a+3)%4][k]*r*(1-t)+q[(a+2)%4][k]*r*t);
+    points.push({id:g[j],i,coords});
+  });
+}
+function control(parent,name,action){
+  const button=document.createElement('button');
+  button.textContent=name;button.onclick=action;$(parent).append(button);
+  return button;
+}
+function show(next){
+  view=next;filter=-1;
+  document.body.classList.toggle('radial',view==='Unfold');
+  document.body.classList.toggle('tracing',view==='Trace');
+  net.hidden=view==='Unfold';
+  spin.disabled=net.hidden;
+  spin.style.visibility=net.hidden?'hidden':'visible';
+  if(net.hidden)draw();
+  paint();
+}
+const modes=['Observe','Layers','Map','Cut','Trace','Unfold'];
+const buttons=modes.map(m=>control('views',m,()=>show(m)));
+let last=0;
+function animate(time){
+  if(!running)return;
+  angle-=Math.min(50,time-last)*.00012;last=time;
+  paint();requestAnimationFrame(animate);
+}
+const spin=control('views','Rotate',()=>{
+  running=!running;
+  spin.textContent=running?'Pause':'Rotate';
+  spin.setAttribute('aria-pressed',running);
+  if(running){last=performance.now();requestAnimationFrame(animate);}
+});
+const themes=layers.map((name,i)=>control('themes',name,()=>{
+  if(net.hidden||view==='Observe'||view==='Trace')show('Map');
+  filter=filter===i?-1:i;paint();
+}));
+function paint(){
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',view===modes[i]));
+  themes.forEach((b,i)=>b.setAttribute('aria-pressed',filter===i));
+  if(net.hidden)return;
+  const w=net.clientWidth,h=net.clientHeight,d=devicePixelRatio||1;
+  const small=w<=850,cut=view==='Cut',focus=view==='Trace';
+  const scale=cut ? Math.min(w*.49,h*.445) : Math.min(w*(small ? .36 : .32),h*.355);
+  if(net.width!==Math.round(w*d)||net.height!==Math.round(h*d)){
+    net.width=Math.round(w*d);net.height=Math.round(h*d);
+  }
+  pen.setTransform(d,0,0,d,0,0);pen.clearRect(0,0,w,h);
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const project=([x,y],i)=>[w/2+scale*(x*c+y*s),h/2+scale*(cut?(i-3)*.29:x*s-y*c)];
+  function line(a,b,color,width=.6){
+    pen.beginPath();pen.moveTo(...a);pen.lineTo(...b);pen.strokeStyle=color;pen.lineWidth=width;pen.stroke();
+  }
+  function frame(q,color){
+    q.forEach((p,i)=>line(p,q[(i+1)%4],color));
+  }
+  const visible=points.filter(p=>filter<0||filter===p.i);
+  const pos=new Map(visible.map(p=>[p.id,project(p.coords,p.i)]));
+  if(cut){
+    const R=scale*.87;
+    for(let i=0;i<=12;i++){
+      const u=R*(i/6-1);
+      line([w/2+u,h/2-R],[w/2+u,h/2+R],'#845785');
+      line([w/2-R,h/2+u],[w/2+R,h/2+u],'#845785');
+    }
+  }else{
+    frame([[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>project([x,y])),'#a065a0');
+    outlines.forEach((q,i)=>{
+      if(filter<0||filter===i)frame(q.map(p=>project(p)),filter===i?'#fff':'#eb9ae9');
+    });
+  }
+  targets=[];
+  if(view==='Observe')return;
+  if(cut||focus){
+    for(const [a,b] of links){
+      if(!pos.has(a)||!pos.has(b))continue;
+      if(focus&&a!==word.value&&b!==word.value)continue;
+      line(pos.get(a),pos.get(b),focus?'#ffa3ff':'#00ff004d');
+    }
+  }else if(view==='Map'){
+    for(const p of pos.values())line([w/2,h/2],p,'#ffa3ff78',.5);
+  }
+  pen.font=(small?'10':'11')+'px Arial,sans-serif';pen.textBaseline='middle';
+  const margin=small?5:150;
+  if(focus)visible.sort((a,b)=>Number(b.id===word.value)-Number(a.id===word.value));
+  for(const {id,i} of visible){
+    if(focus&&id!==word.value&&!neighbors.get(word.value).has(id))continue;
+    const [x,y]=pos.get(id),text=nodes[id][1],tw=pen.measureText(text).width;
+    const color=focus&&id===word.value?'#fff':'#00ff00';
+    line([x-3*c,y-3*s],[x+3*c,y+3*s],color);
+    line([x+3*s,y-3*c],[x-3*s,y+3*c],color);
+    if(view==='Layers')continue;
+    search:for(const dy of [0,-13,13,-26,26]){
+      for(const left of [x+6,x-tw-6]){
+        const top=y+dy-6;
+        if(left<margin||left+tw>w-margin||top<5||top>h-15)continue;
+        if(targets.some(t=>left<t.right+3&&left+tw>t.left-3&&top<t.bottom&&top+12>t.top))continue;
+        if(dy)line([x,y],[left>x?left:left+tw,top+6],'#00ff0066',.4);
+        pen.fillStyle=color;pen.fillText(text,left,top+6);
+        targets.push({left,top,right:left+tw,bottom:top+12,id});
+        break search;
+      }
+    }
+  }
+}
+function hit(e){
+  const x=e.offsetX,y=e.offsetY;
+  return targets.find(t=>x>=t.left&&x<=t.right&&y>=t.top&&y<=t.bottom);
+}
+net.onpointermove=e=>net.style.cursor=hit(e)?'pointer':'default';
+net.onclick=e=>{
+  const target=hit(e);
+  if(target){word.value=target.id;show('Trace');trace();}
+  else if(view==='Trace')show('Map');
+};
+window.addEventListener('keydown',e=>{if(e.key==='Escape')show('Map');});
+new ResizeObserver(paint).observe(net);
+show('Map');
+</script>
+</html>
